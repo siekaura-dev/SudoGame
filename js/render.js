@@ -848,6 +848,10 @@
       if (y > 124) continue;
       puffs(fcx, [[x, y, 2.4 + r() * 2.4], [x + side * 2.5, y + 1.5, 2 + r() * 2]], r, HILLP);
     }
+    for (let x = -2; x < LW + 4; x += 3 + r() * 3) {
+      if (x > JCL.x0 + 2 && x < JCL.x1 - 2) continue;
+      for (let y = hillTop(x) + 2 + r() * 2; y < 124; y += 4.5 + r() * 2.5) puffs(fcx, [[x + (r() - 0.5) * 2, y, 2.4 + r() * 2.2]], r, HILLP);
+    }
     for (let x = JCL.x0 + 2; x < JCL.x1 - 2; x += 4 + r() * 5) {
       if (Math.abs(x - WFX) < 10) continue;
       puffs(fcx, [[x, 120 + r() * 2, 2.6 + r() * 2]], r, HILLP);
