@@ -31,6 +31,8 @@ curl -s http://127.0.0.1:8377/api/state
 
 POST bodies must be JSON with `Content-Type: application/json`. Requests from other websites (a foreign `Origin` or `Host` header) are refused, so a page open in your browser cannot drive the monkey. With no game tab open the API answers 503. If the tab does not answer within 3 seconds it answers 504.
 
+`node server/random-monkey.js` makes the monkey do random things in a loop: it picks a random command, waits until the monkey finishes it, pauses, and repeats until Ctrl+C. Options are environment variables: `API` (default `http://127.0.0.1:8377`), `COUNT` (stop after this many), `MIN_PAUSE` and `MAX_PAUSE` (seconds between commands, default 2 and 6) and `SKIP` (comma-separated command ids to leave out, for example `SKIP=night,sleep`).
+
 `node server/test.js` starts the server and a headless Chrome running the game, and checks every call. Set `CHROME` if Chrome is not at the default macOS path.
 
 ## Adding a mod
