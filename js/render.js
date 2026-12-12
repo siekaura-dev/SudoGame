@@ -828,12 +828,36 @@
       if (y < top) return null;
       if (Math.abs(x - WFX) < 6) return pick(CLIFF, 0.12 + (fbm(x / 3, y / 3) - 0.5) * 0.3, sx, sy);
       const inner = Math.abs(x - WFX) < 11 ? -0.18 : 0;
-      return rockPixel(x, y, sx, sy, { bh: 4.2, tilt: 0.04, moss: 0.3, shade: inner - Math.max(0, (y - 112) / 40) });
+      const e = Math.min(x - JCL.x0, JCL.x1 - x);
+      const g = fbm(x / 5 + 11, y / 4 + 3);
+      const reach = Math.max(0, 1 - e / 22) * 0.7 + Math.max(0, (y - 104) / 20) * 0.55;
+      if (Math.abs(x - WFX) > 10 && g < reach - 0.15) return pick(HILL, 0.3 + g * 0.6 + (fbm(x / 1.6, y / 1.6) - 0.5) * 0.4, sx, sy);
+      return rubblePixel(x, y, sx, sy, { cs: 9, moss: 0.32, shade: inner - Math.max(0, (y - 112) / 40), talus: 114 });
     });
     for (let x = JCL.x0 + 4; x < JCL.x1 - 2; x += 2.5 + r() * 3) {
       if (Math.abs(x - WFX) < 9) continue;
       if (r() < 0.55) pine(fcx, x, jCliffTop(x) + 1.5, 5 + r() * 6, 3.5 + r() * 2);
       else puffs(fcx, [[x, jCliffTop(x) - 0.5, 2 + r() * 1.5]], r);
+    }
+    const HILLP = ['#1d5040', '#245e4c', '#2f725a', '#3c866a', '#4f9a7a', '#68b08e'];
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1;
+      const e = Math.pow(r(), 1.6) * 20;
+      const x = side < 0 ? JCL.x0 + e : JCL.x1 - e;
+      const y = Math.max(jCliffTop(x) + 4, 96 + r() * 26 - e * 0.4);
+      if (y > 124) continue;
+      puffs(fcx, [[x, y, 2.4 + r() * 2.4], [x + side * 2.5, y + 1.5, 2 + r() * 2]], r, HILLP);
+    }
+    for (let x = JCL.x0 + 2; x < JCL.x1 - 2; x += 4 + r() * 5) {
+      if (Math.abs(x - WFX) < 10) continue;
+      puffs(fcx, [[x, 120 + r() * 2, 2.6 + r() * 2]], r, HILLP);
+    }
+    for (const [tx, h] of [[73, 19], [100, 15], [144, 17], [167, 21], [188, 15]]) {
+      const top = 123 - h;
+      limb(fcx, [[tx, 124], [tx + (r() - 0.5) * 1.5, top + h * 0.5], [tx, top + 4]], 1.5, 0.9, { seed: tx });
+      limb(fcx, [[tx, top + 6], [tx - 2.5, top + 4], [tx - 4, top + 2.5]], 0.8, 0.5, { seed: tx + 1 });
+      limb(fcx, [[tx, top + 6], [tx + 2.5, top + 3.5], [tx + 4, top + 2.5]], 0.8, 0.5, { seed: tx + 2 });
+      puffs(fcx, [[tx - 3.8, top + 3, 3.2], [tx + 3.8, top + 3, 3.2], [tx, top - 0.5, 3.8], [tx - 2, top + 1, 3], [tx + 2, top + 1, 3], [tx, top + 4.5, 3]], r, HILLP.slice(1).concat(['#8cc69e']));
     }
     for (let i = 0; i < 9; i++) {
       const x = JCL.x0 + 6 + r() * (JCL.x1 - JCL.x0 - 12);
