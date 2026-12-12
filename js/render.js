@@ -276,6 +276,68 @@
   }
 
 
+  function cells(x, y, cs, asp, seed) {
+    const ch = cs * asp;
+    const ci = Math.floor(x / cs);
+    const cj = Math.floor(y / ch);
+    let d1 = 1e9;
+    let d2 = 1e9;
+    let fx = 0;
+    let fy = 0;
+    let id = 0;
+    for (let j = cj - 1; j <= cj + 1; j++) {
+      for (let i = ci - 1; i <= ci + 1; i++) {
+        const px = (i + 0.1 + 0.8 * hash2(i + seed, j)) * cs;
+        const py = (j + 0.1 + 0.8 * hash2(j + seed * 3 + 91, i - 37)) * ch;
+        const d = Math.hypot(x - px, (y - py) / asp);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          fx = px;
+          fy = py;
+          id = hash2(i * 7 + seed, j * 13 + 1);
+        } else if (d < d2) d2 = d;
+      }
+    }
+    return { d1, e: d2 - d1, fx, fy, id };
+  }
+  function rubblePixel(x, y, sx, sy, o) {
+    o = o || {};
+    const CS = o.cs || 13;
+    // warp coordinates so boulder outlines are lumpy, not polygonal
+    const wx = x + (vnoise(x / 3.2, y / 3.2) - 0.5) * 3.2;
+    const wy = y + (vnoise(x / 3.2 + 40, y / 3.2 + 9) - 0.5) * 3.2;
+    const big = cells(wx, wy, CS, 0.78, 1);
+    const fine = (o.talus != null && y > o.talus + (vnoise(x / 9, 4) - 0.5) * 8) || big.id < 0.3;
+    const small = fine && big.id < 0.12 && !(o.talus != null && y > o.talus);
+    const cs = fine ? CS * (small ? 0.62 : 0.52) : CS;
+    const c = fine ? cells(wx + 31, wy + 17, cs, 0.82, 5) : big;
+    // deep crevices between stones
+    if (c.e < 0.55) return CLIFF[0];
+    // rounded-boulder shading: estimate a surface normal from the position in the cell
+    const ddx = x - c.fx;
+    const ddy = (y - c.fy) / 0.8;
+    const dl = Math.hypot(ddx, ddy) || 1;
+    const u = Math.min(1, c.d1 / (c.d1 + c.e * 0.5));
+    const nx = (ddx / dl) * u;
+    const ny = (ddy / dl) * u;
+    const nz = Math.sqrt(Math.max(0, 1 - u * u));
+    const lam = Math.max(0, -nx * 0.5 - ny * 0.62 + nz * 0.6);
+    // big soft shadow patches: recesses between piles, overhangs
+    const pile = fbm(x / 22 + 3, y / 14 + 7);
+    let t = 0.06 + lam * 0.78 + (c.id - 0.5) * 0.22 + (fbm(x / 1.8, y / 1.8) - 0.5) * 0.26 + (o.shade || 0) - Math.max(0, 0.5 - pile) * 0.7;
+    // contact shadow under each stone and at its rim
+    if (ny > 0.55) t -= (ny - 0.55) * 0.7;
+    if (c.e < 1.3) t -= 0.12;
+    // sparse cracks and pits
+    if (!fine && vnoise(x / 0.9, y / 3.5 + c.id * 30) > 0.9) t -= 0.18;
+    if (o.moss) {
+      const m = fbm(x / 6 + 5, y / 5 + 2);
+      if (ny < -0.35 && m > 1 - o.moss) return pick(MOSSP, 0.3 + (m - (1 - o.moss)) * 2.2 + lam * 0.3, sx, sy);
+    }
+    return pick(CLIFF, t, sx, sy);
+  }
+
   const BARK = ['#2a1c10', '#432c1a', '#5c4026', '#785632', '#957042', '#b28c58'].map(rgb);
   function limb(ctx, pts, w0, w1, o) {
     o = o || {};
@@ -410,7 +472,7 @@
     }
   }
 
-  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, ditherGrad, disc, foliage, puffs, puff, frond, lerp, hash2, vnoise, fbm, pick, paint, css, mix, mountains, worley, rockPixel, limb, vine, pine, boulder, CLIFF, MOSSP, BARK };
+  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, ditherGrad, disc, foliage, puffs, puff, frond, lerp, hash2, vnoise, fbm, pick, paint, css, mix, mountains, worley, rockPixel, cells, rubblePixel, limb, vine, pine, boulder, CLIFF, MOSSP, BARK };
   G.scenes = {};
 
   const sprites = (G.sprites = {});

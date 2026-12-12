@@ -1,6 +1,6 @@
 (function () {
   const G = window.Game;
-  const { K, SW, SH, LW, mk, R, rng, disc, bay, rgb, vnoise, fbm, pick, paint, mountains, rockPixel, limb, vine, pine, boulder, puffs, CLIFF } = G.gfx;
+  const { K, SW, SH, LW, mk, R, rng, disc, bay, rgb, vnoise, fbm, pick, paint, mountains, rockPixel, rubblePixel, limb, vine, pine, boulder, puffs, CLIFF } = G.gfx;
   const W = G.W;
   const L = G.light;
 
@@ -42,12 +42,18 @@
   const GRASS = ['#3f7a2c', '#4f8f34', '#62a63c', '#7cbc48', '#9ccf5a', '#c4e07a'].map(rgb);
   const LEAF = ['#1f4a1c', '#2e6626', '#3f8230', '#5c9e3a', '#86bc4e'];
 
-  mountains(mtx, [[92, 57, 36, 0.4], [134, 42, 38, 0.46], [168, 50, 30, 0.42], [206, 38, 44, 0.46], [248, 44, 34, 0.44], [282, 58, 30, 0.4], [334, 51, 40, 0.42]], 100, { hazeStart: 80 });
+  mountains(mtx, [[92, 50, 38, 0.4], [134, 35, 40, 0.46], [168, 43, 32, 0.42], [206, 30, 46, 0.46], [248, 37, 36, 0.44], [282, 50, 32, 0.4], [334, 44, 42, 0.42]], 100, { hazeStart: 78 });
 
   const leftTop = (x) => (x < 186 ? Math.min(66 + (x - 120) * 0.05, 22 + Math.max(0, x - 46) * 0.95) + 2.5 * Math.sin(x * 0.19) + 1.5 * Math.sin(x * 0.61) : 999);
   const rightTop = (x) => (x > 204 ? Math.max(14, Math.min(71 - (x - 204) * 0.05, 71 - (x - 262) * 0.85)) + 2.5 * Math.sin(x * 0.17) + 1.5 * Math.sin(x * 0.55) : 999);
   const notch = (x) => (Math.abs(x - WFX) <= 10 ? WF_TOP - 1 + Math.pow(Math.abs(x - WFX) / 10, 2) * -6 : 999);
-  const cliffTop = (x) => Math.min(leftTop(x), rightTop(x), notch(x));
+  const lumps = (x) => -4.2 * Math.max(0, Math.sin(x * 0.29 + 1.1)) - 3 * Math.max(0, Math.sin(x * 0.61 + 0.4)) - 3.4 * Math.pow(vnoise(x / 4.5, 8.2), 3) * 2;
+  const cliffTop = (x) => {
+    const base = Math.min(leftTop(x), rightTop(x));
+    const n = notch(x);
+    if (n < 900 && n < base + 3) return n;
+    return Math.min(base + lumps(x) + 3, n);
+  };
 
   (function buildFar() {
     const r = rng(41);
@@ -58,8 +64,7 @@
       if (dg < 7.5 && y > WF_TOP) return pick(CLIFF, 0.08 + (fbm(x / 3, y / 3) - 0.5) * 0.3, sx, sy);
       let shade = -Math.max(0, (y - 110) / 36);
       if (dg < 16) shade -= (16 - dg) / 40;
-      if (y - top < 1.2) return CLIFF[5];
-      return rockPixel(x, y, sx, sy, { bh: 6, tilt: x < WFX ? 0.07 : -0.05, moss: 0.32, shade });
+      return rubblePixel(x, y, sx, sy, { cs: 13, moss: 0.3, shade: shade + Math.min(0, (y - top - 6) / 40) * -0.6, talus: 112 });
     });
     for (let x = 2; x < LW; x += 2.6 + r() * 3.4) {
       if (Math.abs(x - WFX) < 13) continue;
@@ -68,6 +73,15 @@
       const big = r();
       if (big < 0.75) pine(fcx, x, ty + 1.8, 7 + r() * 9, 4 + r() * 2.5);
       else puffs(fcx, [[x, ty - 0.5, 2.5 + r() * 1.5]], r, LEAF);
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = r() * LW;
+      if (Math.abs(x - WFX) < 14) continue;
+      const ty = cliffTop(x);
+      if (ty > 200) continue;
+      const onTop = i < 12;
+      const y = onTop ? ty + 1.5 : 108 + r() * 16;
+      boulder(fcx, x, y, onTop ? 4 + r() * 5 : 3 + r() * 6, { moss: 0.3 });
     }
     for (let i = 0; i < 22; i++) {
       const x = r() * LW;
