@@ -4,6 +4,35 @@ Open `index.html` in a browser. Type commands, chain them with "and" / "then":
 
 `climb the tree and do a somersault then hang from your tail`
 
+## Remote control API
+
+Start the server (Node 18 or later, no packages to install), then open the game from it:
+
+```
+node server/server.js
+open http://127.0.0.1:8377/
+```
+
+Set `PORT` to use another port. The server listens on 127.0.0.1 only, so nothing outside this computer can reach it. The game page in the browser connects to the server and runs what the API sends it, so commands work only while a tab has the game open. Opening `index.html` directly still works; the API is simply off then.
+
+| Call | Body | What it does |
+|---|---|---|
+| `POST /api/command` | `{"text": "climb the tree and wave"}` | Runs the text as if typed. Replies `{"ok", "matched": [command ids], "unknown": [parts not understood]}`. |
+| `POST /api/settings` | any of `{"crt": bool, "bloom": bool, "sfx": bool, "freezeTime": bool, "hour": 0-24}` | Changes settings and updates the on-screen buttons. Replies with all settings. |
+| `GET /api/settings` | | Current settings. |
+| `GET /api/state` | | Scene, clock, monkey position, pose and location, whether it is busy or asleep, and settings. |
+| `GET /api/commands` | | Every command id with its help text and example, including commands from mods. |
+
+```
+curl -s -X POST http://127.0.0.1:8377/api/command -H 'Content-Type: application/json' -d '{"text":"go to the lake"}'
+curl -s -X POST http://127.0.0.1:8377/api/settings -H 'Content-Type: application/json' -d '{"crt":false,"hour":18.5}'
+curl -s http://127.0.0.1:8377/api/state
+```
+
+POST bodies must be JSON with `Content-Type: application/json`. Requests from other websites (a foreign `Origin` or `Host` header) are refused, so a page open in your browser cannot drive the monkey. With no game tab open the API answers 503. If the tab does not answer within 3 seconds it answers 504.
+
+`node server/test.js` starts the server and a headless Chrome running the game, and checks every call. Set `CHROME` if Chrome is not at the default macOS path.
+
 ## Adding a mod
 
 Create `js/mods/yourmod.js`, then add a `<script>` tag for it in `index.html` before `js/main.js`.

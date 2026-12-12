@@ -55,7 +55,7 @@
 
   G.execute = (input) => {
     input = (input || '').trim();
-    if (!input) return;
+    if (!input) return { ok: false, matched: [], unknown: [] };
     G.log('> ' + input, 'you');
     if (G.audio) G.audio.play('blip');
     const segs = input
@@ -63,6 +63,8 @@
       .split(/\s*(?:,|;|\.|\band then\b|\bthen\b|\band\b)\s*/)
       .filter(Boolean);
     let unknown = false;
+    const matched = [];
+    const missed = [];
     for (const s of segs) {
       let hit = null;
       for (const c of G.commands) {
@@ -77,8 +79,10 @@
       }
       if (!hit) {
         unknown = true;
+        missed.push(s);
         continue;
       }
+      matched.push(hit.c.id);
       const args = { text: s, match: hit.mt };
       if (hit.c.clearQueue) G.queue.length = 0;
       if (hit.c.instant) {
@@ -89,6 +93,7 @@
       }
     }
     if (unknown) G.say("Ook? Try 'help'.");
+    return { ok: matched.length > 0, matched, unknown: missed };
   };
 
   G.wait = function* (sec, pose) {

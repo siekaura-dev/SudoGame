@@ -71,31 +71,43 @@
   window.addEventListener('keydown', unlock);
   window.addEventListener('pointerdown', unlock);
   const sfx = document.getElementById('sfx');
-  sfx.onclick = () => {
-    G.audio.unlock();
-    G.audio.setOn(!G.audio.on);
-    sfx.textContent = 'SFX: ' + (G.audio.on ? 'ON' : 'OFF');
-  };
   const clock = document.getElementById('clock');
   setInterval(() => {
     clock.textContent = G.clockText();
   }, 250);
   const crt = document.getElementById('crt');
   const bloom = document.getElementById('bloom');
-  crt.onclick = () => {
-    let on;
-    if (PF.active) on = PF.crt = !PF.crt;
-    else on = !frameEl.classList.toggle('nocrt');
-    crt.textContent = 'CRT: ' + (on ? 'ON' : 'OFF');
+  const crtOn = () => (PF.active ? !!PF.crt : !frameEl.classList.contains('nocrt'));
+  G.settings = {
+    get() {
+      return { crt: crtOn(), bloom: PF.active ? !!PF.bloom : false, sfx: !!G.audio.on, freezeTime: !G.cycle, hour: Math.round(G.hour * 100) / 100 };
+    },
+    set(s) {
+      if (typeof s.sfx === 'boolean') {
+        G.audio.setOn(s.sfx);
+        sfx.textContent = 'SFX: ' + (G.audio.on ? 'ON' : 'OFF');
+      }
+      if (typeof s.crt === 'boolean') {
+        if (PF.active) PF.crt = s.crt;
+        else frameEl.classList.toggle('nocrt', !s.crt);
+        crt.textContent = 'CRT: ' + (crtOn() ? 'ON' : 'OFF');
+      }
+      if (typeof s.bloom === 'boolean' && PF.active) {
+        PF.bloom = s.bloom;
+        bloom.textContent = 'BLOOM: ' + (PF.bloom ? 'ON' : 'OFF');
+      }
+      if (typeof s.freezeTime === 'boolean') G.cycle = !s.freezeTime;
+      if (typeof s.hour === 'number') G.setHour(s.hour);
+      return G.settings.get();
+    },
   };
-  if (PF.active) {
-    bloom.onclick = () => {
-      PF.bloom = !PF.bloom;
-      bloom.textContent = 'BLOOM: ' + (PF.bloom ? 'ON' : 'OFF');
-    };
-  } else {
-    bloom.style.display = 'none';
-  }
+  sfx.onclick = () => {
+    G.audio.unlock();
+    G.settings.set({ sfx: !G.audio.on });
+  };
+  crt.onclick = () => G.settings.set({ crt: !crtOn() });
+  if (PF.active) bloom.onclick = () => G.settings.set({ bloom: !PF.bloom });
+  else bloom.style.display = 'none';
   if (location.hash.length > 1) setTimeout(() => G.execute(decodeURIComponent(location.hash.slice(1))), 300);
   input.focus();
 })();
