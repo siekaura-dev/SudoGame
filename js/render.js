@@ -852,13 +852,6 @@
       if (Math.abs(x - WFX) < 10) continue;
       puffs(fcx, [[x, 120 + r() * 2, 2.6 + r() * 2]], r, HILLP);
     }
-    for (const [tx, h] of [[73, 19], [100, 15], [144, 17], [167, 21], [188, 15]]) {
-      const top = 123 - h;
-      limb(fcx, [[tx, 124], [tx + (r() - 0.5) * 1.5, top + h * 0.5], [tx, top + 4]], 1.5, 0.9, { seed: tx });
-      limb(fcx, [[tx, top + 6], [tx - 2.5, top + 4], [tx - 4, top + 2.5]], 0.8, 0.5, { seed: tx + 1 });
-      limb(fcx, [[tx, top + 6], [tx + 2.5, top + 3.5], [tx + 4, top + 2.5]], 0.8, 0.5, { seed: tx + 2 });
-      puffs(fcx, [[tx - 3.8, top + 3, 3.2], [tx + 3.8, top + 3, 3.2], [tx, top - 0.5, 3.8], [tx - 2, top + 1, 3], [tx + 2, top + 1, 3], [tx, top + 4.5, 3]], r, HILLP.slice(1).concat(['#8cc69e']));
-    }
     for (let i = 0; i < 9; i++) {
       const x = JCL.x0 + 6 + r() * (JCL.x1 - JCL.x0 - 12);
       const y = 94 + r() * 20;
@@ -881,6 +874,13 @@
       limb(mdx, [[tx, top + 14], [tx - 4, top + 8], [tx - 8, top + 3]], 2.4, 1.2, { seed: tx + 1 });
       limb(mdx, [[tx, top + 14], [tx + 4, top + 7], [tx + 9, top + 4]], 2.4, 1.2, { seed: tx + 2 });
       puffs(mdx, [[tx - 11, top + 5, 9], [tx + 11, top + 5, 9], [tx, top - 5, 10], [tx - 6, top - 1, 9], [tx + 6, top - 1, 9], [tx, top + 8, 9], [tx - 13, top + 10, 6], [tx + 13, top + 10, 6]], r, MIDL);
+    }
+    for (const [tx, h] of [[72, 38], [94, 31], [140, 34], [163, 40]]) {
+      const top = 141 - h;
+      limb(mdx, [[tx, 141], [tx + (r() - 0.5) * 2, top + h * 0.5], [tx, top + 7]], 3.2, 2.2, { seed: tx });
+      limb(mdx, [[tx, top + 10], [tx - 3, top + 6], [tx - 6, top + 3]], 1.6, 0.9, { seed: tx + 1 });
+      limb(mdx, [[tx, top + 10], [tx + 3, top + 5], [tx + 6, top + 3]], 1.6, 0.9, { seed: tx + 2 });
+      puffs(mdx, [[tx - 7, top + 4, 6], [tx + 7, top + 4, 6], [tx, top - 3, 7], [tx - 4, top, 6], [tx + 4, top, 6], [tx, top + 7, 6]], r, MIDL);
     }
     for (const px of [30, 124, 232, 292]) {
       if (px === 124) continue;
