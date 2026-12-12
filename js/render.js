@@ -892,7 +892,7 @@
       for (const a of [-2.8, -2.2, -1.6, -0.9, -0.3, 0.2, 2.9]) frond(mdx, px + 1, top, a, 16, '#1b8744', '#33ad4f');
     }
     for (let x = -4; x < LW; x += 12 + Math.floor(r() * 9)) {
-      if (x > 176 && x < 206) continue;
+      if (x > 92 && x < 116) continue;
       puffs(mdx, [[x - 5, 133, 5.5], [x + 4, 132.5, 6], [x, 130, 5.5]], r);
     }
   })();
@@ -932,7 +932,7 @@
     }
     for (let i = 0; i < 8; i++) {
       const x = r() * W;
-      if (Math.abs(x - 160) < 14 || Math.abs(x - 250) < 20) continue;
+      if (Math.abs(x - 78) < 14 || Math.abs(x - 250) < 20) continue;
       puffs(bx, [[x, 136, 4], [x + 4, 137, 3.4]], r);
     }
     for (let y = 134; y < 152; y += 0.5) {
@@ -944,8 +944,8 @@
     for (let t = 0; t <= 1; t += 0.01) {
       const y = 147 + (131 - 147) * t;
       const half = 8.5 - 5 * t;
-      for (let x = 160 - half; x < 160 + half; x += 0.5) {
-        const e = Math.abs(x - 160) / half;
+      for (let x = 78 - half; x < 78 + half; x += 0.5) {
+        const e = Math.abs(x - 78) / half;
         const c = e > 0.88 ? '#6a8a3a' : e < 0.35 ? '#c09a62' : '#a8824e';
         R(bx, c, x, y, 0.5, 0.5);
       }
@@ -1402,8 +1402,8 @@
     k: { mtn: 0.015, far: 0.035, mid: 0.07, fore: -0.12 },
     tree: G.TREE,
     bounds: [12, W - 12],
-    exits: { lake: { x: 160, y1: 129 } },
-    entry: { lake: { x: 160, y1: 129, facing: 1 } },
+    exits: { lake: { x: 78, y1: 129 } },
+    entry: { lake: { x: 78, y1: 129, facing: 1 } },
     drawFar(c, od) {
       drawWater(c, od);
       drawSparkles(c, od);
