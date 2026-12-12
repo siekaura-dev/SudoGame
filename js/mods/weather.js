@@ -14,6 +14,7 @@ Game.mod({
       { x: 288, w: 30, level: 0 },
     ]);
     const ripples = [];
+    const vis = (p) => p.x < G.scenes[G.scene].bounds[1] - 6;
     const rr = G.rand;
 
     if (G.audio) {
@@ -27,7 +28,7 @@ Game.mod({
       if (ripples.length < 40) ripples.push({ x, y, t: 0 });
     }
     function inPuddle(x) {
-      for (const p of puddles) if (p.level > 0.2 && Math.abs(x - p.x) < (p.w / 2) * p.level) return p;
+      for (const p of puddles) if (vis(p) && p.level > 0.2 && Math.abs(x - p.x) < (p.w / 2) * p.level) return p;
       return null;
     }
     function splash(x, n) {
@@ -84,7 +85,7 @@ Game.mod({
     G.on('ground', (ctx) => {
       const K = G.K;
       for (const p of puddles) {
-        if (p.level < 0.05) continue;
+        if (p.level < 0.05 || !vis(p)) continue;
         const cx = Math.round(p.x * K);
         const cy = Math.round(PY * K);
         const rx = Math.max(2, Math.round((p.w / 2) * p.level * K));
@@ -172,7 +173,7 @@ Game.mod({
       example: 'splash in the puddles',
       priority: 6,
       run: function* (g) {
-        const wet = puddles.filter((p) => p.level > 0.3);
+        const wet = puddles.filter((p) => p.level > 0.3 && vis(p));
         if (!wet.length) {
           g.say(raining ? 'Puddles not ready!' : 'No puddles. Make it rain!');
           return;

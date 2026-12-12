@@ -70,6 +70,10 @@ Game.mod({
       example: 'chase the flies',
       priority: 5,
       run: function* (g) {
+        if (g.scene !== 'jungle') {
+          g.say('No butterflies here.');
+          return;
+        }
         if (g.light.daylight < 0.4) {
           g.say('Too dark. They sleep.');
           return;

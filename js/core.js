@@ -5,8 +5,9 @@
     GROUND: 150,
     time: 0,
     dt: 0,
-    BEACH: { x0: 122, x1: 97, y1: 128, minX: 58, maxX: 148 },
-    TREE: { x: 250, w: 10, climbX: 242, perchX: 234, hangX: 214, branchY: 74, hangY: 79 },
+    TREE: { x: 250, w: 10, climbX: 242, perchX: 234, hangX: 214, branchY: 74, hangY: 79, facing: 1, tipX: 208 },
+    scene: 'jungle',
+    fade: { a: 0, zoom: 1, cx: 160, cy: 120 },
     C: { dark: '#5a3418', mid: '#8a5128', belly: '#d9a066', face: '#f0c896', black: '#140a05', banana: '#ffd93a' },
     commands: [],
     mods: [],
@@ -125,7 +126,15 @@
       yield;
     }
   };
-  G.bounds = () => (m.loc === 'beach' ? [G.BEACH.minX, G.BEACH.maxX] : [12, G.W - 12]);
+  G.bounds = () => {
+    if (m.loc === 'water') return G.scenes[G.scene].waterBounds || [160, 300];
+    return G.scenes[G.scene].bounds || [12, G.W - 12];
+  };
+  G.setScene = (id) => {
+    G.scene = id;
+    G.TREE = G.scenes[id].tree;
+    if (G.scenes[id].onEnter) G.scenes[id].onEnter();
+  };
   G.floorY = () => G.GROUND - 22 * m.depth;
   G.walkTo = function* (x, speed) {
     const b = G.bounds();
@@ -195,7 +204,7 @@
     });
     m.y = y0;
     m.rot = 0;
-    if (m.loc === 'ground' || m.loc === 'beach') G.fx.dust(m.x, m.y, 6);
+    if (m.loc === 'ground') G.fx.dust(m.x, m.y, 6);
     if (G.audio) G.audio.play('land');
     if ((o.height || 0) >= 15) G.shake(0.18, 1);
     m.pose = 'crouch';
@@ -215,56 +224,85 @@
       m.loc = 'tree';
       m.pose = 'idle';
     },
-    *toBeach() {
-      const B = G.BEACH;
-      if (m.loc === 'beach') return;
+    *toScene(id) {
+      if (G.scene === id || !G.scenes[id]) return;
       yield* G.moves.toGround();
-      yield* G.walkTo(B.x0);
-      m.facing = -1;
-      const y0 = G.GROUND;
+      const S = G.scenes[G.scene];
+      const D = G.scenes[id];
+      const ex = S.exits[id];
+      const en = D.entry[G.scene];
+      yield* G.walkTo(ex.x);
       m.pose = 'walk';
-      yield* G.tween(2.4, (u) => {
-        m.x = B.x0 + (B.x1 - B.x0) * u;
-        m.y = y0 + (B.y1 - y0) * u;
+      yield* G.tween(2.2, (u) => {
+        m.y = G.GROUND + (ex.y1 - G.GROUND) * u;
         m.depth = u;
       });
-      m.loc = 'beach';
-    },
-    *fromBeach() {
-      const B = G.BEACH;
-      if (m.loc !== 'beach') return;
-      yield* G.moveTo(B.x1, B.y1, 38, 'walk');
-      m.facing = 1;
-      m.pose = 'walk';
-      yield* G.tween(2.4, (u) => {
-        m.x = B.x1 + (B.x0 - B.x1) * u;
-        m.y = B.y1 + (G.GROUND - B.y1) * u;
+      yield* G.tween(0.7, (u) => {
+        G.fade.a = u;
+        G.fade.zoom = 1 + 0.4 * u;
+        G.fade.cx = ex.x;
+        G.fade.cy = ex.y1 - 14;
+      });
+      G.setScene(id);
+      m.x = en.x;
+      m.y = en.y1;
+      m.depth = 1;
+      m.facing = en.facing;
+      G.fade.cx = en.x;
+      G.fade.cy = en.y1 - 14;
+      yield* G.tween(0.8, (u) => {
+        G.fade.a = 1 - u;
+        G.fade.zoom = 1.4 - 0.4 * u;
+      });
+      G.fade.a = 0;
+      G.fade.zoom = 1;
+      yield* G.tween(2.2, (u) => {
+        m.y = en.y1 + (G.GROUND - en.y1) * u;
         m.depth = 1 - u;
       });
+      m.y = G.GROUND;
+      m.depth = 0;
       m.loc = 'ground';
     },
+    *leaveWater() {
+      if (m.loc !== 'water') return;
+      const S = G.scenes[G.scene];
+      const sx = S.shoreX || 160;
+      m.pose = 'swim';
+      yield* G.moveTo(sx + 14, G.GROUND + 7, 24, 'swim');
+      m.pose = 'jump';
+      const x0 = m.x;
+      yield* G.tween(0.45, (u) => {
+        m.x = x0 + (sx - 9 - x0) * u;
+        m.y = G.GROUND + 7 + (-7) * u - 12 * 4 * u * (1 - u);
+        if (u > 0.5) m.loc = 'ground';
+      });
+      m.loc = 'ground';
+      m.y = G.GROUND;
+      G.fx.dust(m.x, m.y, 3);
+    },
     *toFloor() {
-      if (m.loc === 'ground' || m.loc === 'beach') return;
+      if (m.loc === 'ground') return;
       yield* G.moves.toGround();
     },
     *toTree() {
       const T = G.TREE;
-      if (m.loc === 'beach') yield* G.moves.fromBeach();
+      if (m.loc === 'water') yield* G.moves.leaveWater();
       if (m.loc === 'hang') return yield* G.moves.drop();
       if (m.loc === 'tree') return;
       yield* G.walkTo(T.climbX);
-      m.facing = 1;
+      m.facing = T.facing;
       yield* G.moveTo(T.climbX, T.branchY, 32, 'climb');
       yield* G.moveTo(T.perchX, T.branchY, 30, 'walk');
       m.loc = 'tree';
     },
     *toGround() {
       const T = G.TREE;
-      if (m.loc === 'beach') return yield* G.moves.fromBeach();
+      if (m.loc === 'water') yield* G.moves.leaveWater();
       if (m.loc === 'hang') yield* G.moves.drop();
       if (m.loc === 'ground') return;
       yield* G.moveTo(T.climbX, T.branchY, 30, 'walk');
-      m.facing = 1;
+      m.facing = T.facing;
       yield* G.moveTo(T.climbX, G.GROUND, 40, 'climb');
       m.loc = 'ground';
     },
@@ -274,15 +312,15 @@
     const T = G.TREE;
     if (G.shouldSleep && G.shouldSleep()) return yield* G.sleepLoop();
     if (m.loc === 'hang') return yield* G.wait(1, 'hang');
+    if (m.loc === 'water') return yield* G.moves.leaveWater();
     if (m.loc === 'tree') {
-      yield* G.moveTo(rand(T.hangX, T.perchX), T.branchY, 22, 'walk');
+      yield* G.moveTo(rand(Math.min(T.hangX, T.perchX), Math.max(T.hangX, T.perchX)), T.branchY, 22, 'walk');
       return yield* G.wait(rand(1, 2.5), 'idle');
     }
-    if (m.loc === 'beach') {
-      yield* G.walkTo(rand(G.BEACH.minX, G.BEACH.maxX), 30);
-      return yield* G.wait(rand(0.8, 2.5), Math.random() < 0.3 ? 'scratch' : 'idle');
+    {
+      const b = G.bounds();
+      yield* G.walkTo(rand(b[0] + 3, b[1] - 3));
     }
-    yield* G.walkTo(rand(15, 305));
     yield* G.wait(rand(0.8, 2.5), Math.random() < 0.3 ? 'scratch' : 'idle');
   };
 

@@ -71,7 +71,7 @@ Game.mod({
       run: function* (g) {
         if (m.loc === 'hang') yield* g.moves.drop();
         g.say('Wheee!');
-        yield* g.jump({ height: 28, dist: m.loc === 'ground' || m.loc === 'beach' ? 30 : 0, sec: 0.9, spin: 1, pose: 'flip' });
+        yield* g.jump({ height: 28, dist: m.loc === 'ground' ? 30 : 0, sec: 0.9, spin: 1, pose: 'flip' });
         yield* g.wait(0.3, 'idle');
       },
     });
@@ -86,7 +86,7 @@ Game.mod({
         yield* g.moves.toTree();
         if (m.loc === 'hang') return;
         yield* g.moveTo(T.hangX, T.branchY, 30, 'walk');
-        m.facing = 1;
+        m.facing = T.facing;
         m.pose = 'reach';
         yield* g.tween(0.25, (u) => {
           m.y = T.branchY + (T.hangY - T.branchY) * u;
