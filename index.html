@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monkey Jungle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @font-face { font-family: 'Press Start 2P'; src: url('assets/PressStart2P.ttf'); }
+  html, body { margin: 0; background: #14101f; color: #e8e2c8; font-family: "Press Start 2P", "Courier New", monospace; }
+  #wrap { max-width: 960px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 14px; letter-spacing: 2px; color: #ffd93a; margin: 4px 0 10px; text-shadow: 2px 2px #6a3d10; }
+  #frame { position: relative; border: 6px solid #3b2a5c; box-shadow: 0 0 0 3px #0a0713, 0 0 30px #000; }
+  #screen { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #frame { border-radius: 14px; overflow: hidden; }
+  #frame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.12) 0, rgba(0,0,0,.12) 1px, transparent 1px, transparent 3px),
+                radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45) 100%); }
+  #frame.nocrt::after, #frame.gl::after { display: none; }
+  #frame.nocrt { border-radius: 0; }
+  #frame:not(.nocrt) { box-shadow: 0 0 0 3px #0a0713, 0 0 40px rgba(120,200,255,.25); }
+  #crt, #sfx, #bloom { font: inherit; font-size: 10px; background: #3b2a5c; color: #ffd93a; border: 2px solid #0a0713; padding: 4px 8px; cursor: pointer; margin-left: 0; }
+  #cmd { display: flex; margin-top: 10px; border: 3px solid #3b2a5c; background: #0a0713; }
+  #cmd span { padding: 8px 6px 8px 10px; color: #5cc85f; }
+  #prompt { flex: 1; background: transparent; border: 0; outline: 0; color: #e8e2c8; font: inherit; font-size: 12px; padding: 10px 4px; }
+  #chips { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  #chips button { font: inherit; font-size: 9px; background: #3b2a5c; color: #ffd93a; border: 2px solid #0a0713; padding: 4px 8px; cursor: pointer; }
+  #chips button:hover { background: #5a4190; }
+  #log { height: 130px; overflow-y: auto; background: #0a0713; border: 3px solid #3b2a5c; padding: 6px 8px; font-size: 10px; line-height: 1.6; white-space: pre-wrap; }
+  #log .you { color: #86d4f6; } #log .monkey { color: #ffd93a; } #log .sys { color: #9a94b8; } #log .err { color: #ff5a5a; }
+  #mods { font-size: 9px; color: #9a94b8; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div style="display:flex;align-items:center"><h1>MONKEY JUNGLE</h1><span id="clock" style="margin-left:auto;font-size:11px;color:#86d4f6;padding-right:10px">10:00</span><button id="sfx">SFX: ON</button><button id="bloom" style="margin-left:6px">BLOOM: ON</button><button id="crt" style="margin-left:6px">CRT: ON</button></div>
+  <div id="frame"><canvas id="screen" width="640" height="360"></canvas></div>
+  <div id="cmd"><span>&gt;</span><input id="prompt" autocomplete="off" spellcheck="false" placeholder="tell the monkey what to do..."></div>
+  <div id="chips"></div>
+  <div id="log"></div>
+  <div id="mods"></div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/daynight.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/postfx.js"></script>
+<script src="js/render.js"></script>
+<script src="js/mods/base.js"></script>
+<script src="js/mods/extra.js"></script>
+<script src="js/mods/weather.js"></script>
+<script src="js/mods/time.js"></script>
+<script src="js/mods/chase.js"></script>
+<script src="js/mods/throw.js"></script>
+<script src="js/mods/sleep.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
