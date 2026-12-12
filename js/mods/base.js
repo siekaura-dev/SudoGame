@@ -35,7 +35,7 @@ Game.mod({
       help: 'Walk left or right',
       example: 'walk left',
       run: function* (g, a) {
-        yield* g.moves.toGround();
+        yield* g.moves.toFloor();
         const dir = a.match[2] === 'left' ? -1 : 1;
         yield* g.walkTo(m.x + dir * 70, 55);
       },
@@ -71,7 +71,7 @@ Game.mod({
       run: function* (g) {
         if (m.loc === 'hang') yield* g.moves.drop();
         g.say('Wheee!');
-        yield* g.jump({ height: 28, dist: m.loc === 'ground' ? 30 : 0, sec: 0.9, spin: 1, pose: 'flip' });
+        yield* g.jump({ height: 28, dist: m.loc === 'ground' || m.loc === 'beach' ? 30 : 0, sec: 0.9, spin: 1, pose: 'flip' });
         yield* g.wait(0.3, 'idle');
       },
     });

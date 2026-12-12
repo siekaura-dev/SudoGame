@@ -336,19 +336,21 @@
     mbuf.set(img);
     mx.putImageData(mimg, 0, 0);
 
-    if (m.loc === 'ground' && !o.hang) {
-      const air = G.GROUND - m.y;
-      const sw = Math.max(6, 16 - Math.floor(air / 3));
-      const off = -L.dir * L.shadowLen * 3;
+    const ds = 1 - 0.28 * m.depth;
+    if ((m.loc === 'ground' || m.loc === 'beach') && !o.hang) {
+      const fl = G.floorY();
+      const air = fl - m.y;
+      const sw = Math.max(5, Math.round((16 - Math.floor(air / 3)) * ds));
+      const off = -L.dir * L.shadowLen * 3 * ds;
       ctx.fillStyle = 'rgba(10,10,30,' + (0.12 + 0.2 * L.daylight).toFixed(2) + ')';
-      R(ctx, ctx.fillStyle, m.x - sw / 2 + off, G.GROUND, sw, 1);
-      R(ctx, ctx.fillStyle, m.x - sw / 2 + 2 + off * 1.3, G.GROUND + 1, sw - 4, 1);
+      R(ctx, ctx.fillStyle, m.x - sw / 2 + off, fl, sw, 1);
+      R(ctx, ctx.fillStyle, m.x - sw / 2 + 2 + off * 1.3, fl + 1, sw - 4, 1);
     }
 
     const sq = m.squash || 0;
     ctx.save();
     ctx.translate(Math.round(m.x * K) + (m.facing < 0 ? 1 : 0), Math.round(m.y * K) + Math.round((o.dy || 0) * SPS));
-    ctx.scale(m.facing * (1 + sq * 0.5), 1 - sq);
+    ctx.scale(m.facing * (1 + sq * 0.5) * ds, (1 - sq) * ds);
     if (!o.hang && m.rot) {
       const step = Math.PI / 6;
       ctx.translate(0, -18 * SPS);
@@ -369,6 +371,7 @@
   const [midC, mdx] = mk(LW * K, SH);
   const [sceneC, bx] = mk(SW, SH);
   const [foreC, fx] = mk(LW * K, SH);
+  const [beachC, bcx] = mk(LW * K, SH);
   const [mistC, mscx] = mk(LW * K, 60 * K);
   const [worldC, wx] = mk(SW, SH);
   const [tmpC, tmx] = mk(SW, SH);
@@ -418,7 +421,7 @@
     }
   })();
 
-  const WFX = 118;
+  const WFX = 318;
   (function () {
     const r = rng(3);
     for (let x = 0; x < LW; x += 0.5) {
@@ -453,21 +456,90 @@
     for (let x = 0; x < LW; x += 1) if (r() < 0.12) R(fcx, '#2d6e63', x, 124 + Math.floor(r() * 3), 2, 1);
   })();
 
+
+  const BX0 = 64;
+  const BX1 = 194;
+  const HZ = 104;
+  const SHORE = 123;
+  (function () {
+    const r = rng(33);
+    for (const c of [mtx, fcx]) c.clearRect(Math.round((BX0 - 6) * K), Math.round(60 * K), Math.round((BX1 - BX0 + 12) * K), Math.round(80 * K));
+    ditherGrad(bcx, BX0, HZ, BX1 - BX0, SHORE - HZ, ['#c8eef8', '#86d6f0', '#52b8e8', '#3199d6', '#3aaed6', '#7fd6d8']);
+    R(bcx, '#e4f7fc', BX0, HZ, BX1 - BX0, 1);
+    ditherGrad(bcx, BX0, SHORE, BX1 - BX0, 14, ['#c9ae72', '#ecd9a0', '#f4e6b4', '#e8d198']);
+    R(bcx, '#b99d64', BX0, SHORE, BX1 - BX0, 2);
+    for (let i = 0; i < 160; i++) R(bcx, r() < 0.5 ? '#cdb078' : '#fff4cc', BX0 + r() * (BX1 - BX0), SHORE + 2 + r() * 11, 1, 0.8);
+    for (const [sx, sy] of [[96, 130], [140, 127], [118, 132]]) {
+      R(bcx, '#e86a3a', sx, sy, 3, 1);
+      R(bcx, '#e86a3a', sx + 1, sy - 1, 1, 3);
+      R(bcx, '#f59a6a', sx + 1, sy, 1, 1);
+    }
+    R(bcx, '#f4b6c0', 160, 129, 2, 1.4);
+    R(bcx, '#ffffff', 160, 129, 1, 0.8);
+    R(bcx, '#6a4a2a', 168, 130, 16, 3);
+    R(bcx, '#8a6a42', 168, 130, 16, 1);
+    R(bcx, '#4a3320', 168, 132, 16, 1);
+    for (let y = 134; y > 100; y -= 0.5) {
+      const bend = Math.sin((134 - y) * 0.05) * 4;
+      R(bcx, Math.floor(y) % 3 ? '#7a5a36' : '#5f4429', 186 + bend, y, 3, 0.5);
+    }
+    for (const a of [-2.9, -2.3, -1.7, -1.0, -0.3, 0.2, 2.8]) frond(bcx, 190, 100, a, 18, '#1b8744', '#33ad4f');
+    R(bcx, '#6a4a2a', 189, 102, 2, 2);
+    R(bcx, '#6a4a2a', 192, 102, 2, 2);
+    foliage(bcx, BX0 + 1, 114, 9, [[0, 0], [-2, 8], [3, -5]], r);
+    foliage(bcx, BX1 + 1, 118, 9, [[0, 0], [2, 8]], r);
+    for (let x = BX0; x < BX1; x += 2.5) {
+      const h = 2 + Math.floor(r() * 4);
+      R(bcx, r() < 0.5 ? '#5cc85f' : '#2fa44a', x, 136 - h, 1, h);
+    }
+  })();
+
+  function drawBeach(ctx, o, od) {
+    ctx.drawImage(beachC, o, 0);
+    const t = G.time;
+    for (let i = 0; i < 5; i++) {
+      const y = 108 + i * 3.6;
+      const ph = t * 0.6 + i;
+      for (let x = BX0 + 2; x < BX1; x += 8) {
+        const xx = x + Math.sin(ph + x * 0.2) * 2 + ((t * (2 + i * 0.6)) % 8);
+        R(ctx, i < 2 ? '#d9f2fa' : '#eefafd', xx + od, y, 3 + ((x * 7 + i * 13) % 4), 1);
+      }
+    }
+    const fy = SHORE - 1 + Math.sin(t * 1.1) * 1.3;
+    for (let x = BX0; x < BX1; x += 2) {
+      if (Math.sin(x * 0.45 + t * 2) > -0.3) R(ctx, '#ffffff', x + od, fy, 2, 1);
+      if (Math.sin(x * 0.3 - t * 1.4) > 0.1) R(ctx, '#d8f0f8', x + od, fy - 2.5, 2, 1);
+    }
+    const n = Math.floor(t * 5);
+    for (let i = 0; i < 12; i++) {
+      const h = Math.sin((n + i * 11) * 78.233) * 43758.5453;
+      const f = h - Math.floor(h);
+      if (f < 0.5) continue;
+      R(ctx, '#ffffff', BX0 + (f * 977 % 1) * (BX1 - BX0) + od, HZ + 2 + (f * 131 % 1) * 16, 1.5, 0.8);
+    }
+    const bx0 = BX0 + ((t * 1.6) % (BX1 - BX0 - 12));
+    R(ctx, '#6a4a30', bx0 + od, HZ + 4, 7, 1);
+    R(ctx, '#ffffff', bx0 + 3 + od, HZ - 1, 1, 5);
+    R(ctx, '#ffffff', bx0 + 4 + od, HZ + 1, 2, 3);
+    R(ctx, '#f0f0f0', bx0 + 1 + od, HZ + 2, 2, 2);
+  }
+
   (function () {
     const r = rng(11);
-    for (const tx of [10, 52, 96, 150, 201, 262, 318, 350]) {
+    for (const tx of [10, 52, 201, 262, 318, 350]) {
       const top = 56 + Math.floor(r() * 20);
       R(mdx, '#4a3322', tx - 2, top, 5, 140 - top);
       R(mdx, '#35241a', tx + 1, top, 2, 140 - top);
       R(mdx, '#6a4a30', tx - 2, top, 1, 140 - top);
       foliage(mdx, tx, top, 11, [[-10, 6], [0, -5], [10, 6], [0, 9], [-5, 0], [6, 0]], r, ['#0f5a36', '#1b8744', '#33ad4f', '#69d06a', '#b4eb86']);
     }
-    for (const px of [30, 124, 232, 292]) {
+    for (const px of [30, 232, 292]) {
       const top = 70 + Math.floor(r() * 10);
       for (let y = top; y < 140; y += 0.5) R(mdx, Math.floor(y) % 4 < 2 ? '#7a5a36' : '#5f4429', px + Math.sin(y * 0.05) * 2, y, 3, 0.5);
       for (const a of [-2.8, -2.2, -1.6, -0.9, -0.3, 0.2, 2.9]) frond(mdx, px + 1, top, a, 16, '#1b8744', '#33ad4f');
     }
     for (let x = -4; x < LW; x += 14 + Math.floor(r() * 10)) {
+      if (x > 58 && x < 198) continue;
       foliage(mdx, x, 132, 7, [[-5, 1], [4, 0], [0, -3]], r);
     }
   })();
@@ -507,6 +579,15 @@
         const d = Math.abs(x - 250) / 45 + Math.abs(y - 143) / 14;
         if (d < 1 && (1 - d) * 0.6 > bay(Math.floor(x * K), Math.floor(y * K))) R(bx, 'rgba(8,24,30,0.32)', x, y, 0.5, 0.5);
       }
+    }
+    for (let t = 0; t <= 1; t += 0.02) {
+      const x = 122 + (97 - 122) * t;
+      const y = 148 + (131 - 148) * t;
+      const half = 9 + (5 - 9) * t;
+      R(bx, '#9b7545', x - half, y, half * 2, 1.6);
+      R(bx, '#b88f58', x - half * 0.4, y, half * 0.8, 1.6);
+      R(bx, '#5cc85f', x - half - 1, y, 1, 1);
+      R(bx, '#5cc85f', x + half, y, 1, 1);
     }
     const tx = T.x - T.w / 2;
     for (let y = 36; y < 150; y += 0.5) {
@@ -857,7 +938,7 @@
     const h = 14;
     const mxs = Math.round(m.x * K);
     const x = G.clamp(Math.round(mxs - w / 2), 4, SW - w - 4);
-    const top = m.loc === 'hang' ? m.y * K - 10 : m.y * K - 46 * SPS;
+    const top = m.loc === 'hang' ? m.y * K - 10 : m.y * K - 46 * SPS * (1 - 0.28 * m.depth);
     const y = Math.max(4, Math.round(top - h - 5));
     ctx.fillStyle = '#140a05';
     ctx.fillRect(x - 1, y + 1, w + 2, h - 2);
@@ -893,6 +974,7 @@
     wx.drawImage(farC, off(0.035), 0);
     drawWater(wx, offD(0.035));
     drawSparkles(wx, offD(0.035));
+    drawBeach(wx, off(0.05), offD(0.05));
     drawMist(wx, 96, 2, 0.3, off(0.05));
     wx.drawImage(midC, off(0.07), 0);
     drawMist(wx, 118, -3, 0.28, off(0.09));

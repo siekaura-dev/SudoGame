@@ -10,7 +10,7 @@ Game.mod({
       help: 'Jump up and down',
       example: 'jump',
       run: function* (g) {
-        yield* g.moves.toGround();
+        yield* g.moves.toFloor();
         for (let i = 0; i < 2; i++) yield* g.jump({ height: 18, dist: 0, sec: 0.5, pose: 'jump' });
       },
     });
@@ -21,7 +21,7 @@ Game.mod({
       help: 'Dance for a few seconds',
       example: 'dance',
       run: function* (g) {
-        yield* g.moves.toGround();
+        yield* g.moves.toFloor();
         g.say('Ooh ooh ahh!');
         m.pose = 'dance';
         yield* g.tween(4, () => {
@@ -36,7 +36,7 @@ Game.mod({
       help: 'Wave hello',
       example: 'wave',
       run: function* (g) {
-        yield* g.moves.toGround();
+        yield* g.moves.toFloor();
         g.say('Hello!');
         yield* g.wait(2.5, 'wave');
       },
@@ -48,7 +48,7 @@ Game.mod({
       help: 'Eat a banana',
       example: 'eat a banana',
       run: function* (g) {
-        yield* g.moves.toGround();
+        yield* g.moves.toFloor();
         m.pose = 'eat';
         let n = 0;
         yield* g.tween(3.5, (u) => {

@@ -48,3 +48,7 @@ Commands added by the Day & Night mod: `sunrise`, `make it day`, `sunset`, `make
 ## Shader pass
 
 `js/postfx.js` renders the game canvas through WebGL: bloom (bright pass, two blur levels), then CRT (curvature, scanlines, RGB mask, vignette, slight color fringing and flicker). Tune `G.postfx.threshold`, `G.postfx.bloomAmount`, `G.postfx.crt`, `G.postfx.bloom`. If WebGL is unavailable the game falls back to the plain 2D canvas with the CSS scanline overlay.
+
+## Beach (depth walk)
+
+`js/mods/beach.js` adds a beach behind the trees. The monkey has a `depth` (0 on the path, 1 at the beach) and a new location `beach`. While walking in, `m.y` and `m.depth` change together, and the renderer shrinks the monkey by up to 28%. Helpers: `g.moves.toBeach()`, `g.moves.fromBeach()`, `g.moves.toFloor()` (stay on the beach or path, otherwise climb down). `G.bounds()` gives the walking limits for the current location and `G.floorY()` the current floor line. Commands: `go to the beach`, `go back to the jungle`, `play in the waves`.
