@@ -244,20 +244,37 @@
   }
   function rockPixel(x, y, sx, sy, o) {
     o = o || {};
-    const a = worley(x + (vnoise(y / 3, 7) - 0.5) * 3, y, o.cw || 15, o.ch || 6);
-    const crackOn = vnoise(x / 7 + 3, y / 5) > 0.42;
-    if (crackOn && a.e < 0.5) return a.e < 0.28 ? CLIFF[0] : CLIFF[1];
-    if (vnoise(x / 1.1, y / 9) > 0.88 && fbm(x / 5, y / 5) > 0.5) return CLIFF[1];
-    let t = 0.36 + a.id * 0.26 + (fbm(x / 4, y / 4) - 0.5) * 0.5 + (o.shade || 0);
-    if (crackOn && a.e < 1.4) t += y < a.fy ? 0.26 : -0.2;
-    const b = worley(x + 50, y + 20, 4.4, 3.3);
-    if (b.e < 0.32 && fbm(x / 6, y / 6) > 0.45) t -= 0.22;
+    const bh = o.bh || 5;
+    const yy = y + x * (o.tilt != null ? o.tilt : 0.05) + (vnoise(x / 16, 3) - 0.5) * bh * 0.9;
+    const j0 = Math.floor(yy / bh);
+    const rough = (vnoise(x / 2.6, j0 * 3.7) - 0.5) * 0.5 + (vnoise(x / 0.9, j0 * 5.1) - 0.5) * 0.18;
+    const yb = yy / bh + rough;
+    const j = Math.floor(yb);
+    const f = yb - j;
+    const h = hash2(j, 7);
+    const h2 = hash2(j, 31);
+    const recess = h < 0.28;
+    const span = 5 + h2 * 9;
+    const jx = (x + h * 37 + (vnoise(y / 3, j) - 0.5) * 2) / span;
+    const jf = jx - Math.floor(jx);
+    const jointOn = hash2(Math.floor(jx), j + 11) > 0.35;
+    let t = 0.42 + (h - 0.5) * 0.34 + (fbm(x / 3.5, y / 2.2) - 0.5) * 0.42 + (o.shade || 0);
+    if (recess) t -= 0.2;
     if (o.moss) {
-      const m = fbm(x / 9 + 5, y / 6 + 2);
-      if (m > 1 - o.moss && (y < a.fy || a.e < 2.2)) return pick(MOSSP, ((m - (1 - o.moss)) / o.moss) * 1.4 + (y < a.fy - 1 ? 0.25 : 0), sx, sy);
+      const m = fbm(x / 7 + 5, j * 1.7);
+      if (f < 0.32 && m > 1 - o.moss * 1.2) return pick(MOSSP, 0.55 + (0.32 - f) * 1.4 + (m - 0.6), sx, sy);
+      if (f > 0.32 && f < 0.6 && m > 1 - o.moss * 0.55 && vnoise(x / 1.3, y / 0.9) > 0.5) return pick(MOSSP, 0.2 + vnoise(x, y) * 0.4, sx, sy);
     }
+    if (f < 0.12) return pick(CLIFF, 0.8 + (h - 0.5) * 0.2 + (o.shade || 0) * 0.5, sx, sy);
+    if (f < 0.22) t += 0.22;
+    if (f > 0.9) return recess ? CLIFF[0] : CLIFF[1];
+    if (f > 0.78) t -= 0.28;
+    if (jointOn && jf < 0.06 && f > 0.14) return CLIFF[1];
+    if (jointOn && jf < 0.14 && f > 0.14) t += 0.18;
+    if (vnoise(x / 1.1, y / 6) > 0.86) t -= 0.18;
     return pick(CLIFF, t, sx, sy);
   }
+
 
   const BARK = ['#2a1c10', '#432c1a', '#5c4026', '#785632', '#957042', '#b28c58'].map(rgb);
   function limb(ctx, pts, w0, w1, o) {
@@ -707,7 +724,7 @@
   })();
 
   (function () {
-    mountains(mtx, [[44, 48, 34, 0.46], [92, 32, 40, 0.44], [140, 24, 46, 0.42], [186, 54, 30, 0.4], [262, 60, 40, 0.38], [318, 50, 40, 0.42], [366, 62, 34, 0.4]], 114, { hazeStart: 84 });
+    mountains(mtx, [[44, 74, 26, 0.46], [92, 65, 30, 0.44], [140, 60, 34, 0.42], [186, 78, 22, 0.4], [262, 82, 30, 0.38], [318, 76, 30, 0.42], [366, 83, 26, 0.4]], 114, { hazeStart: 94 });
   })();
 
   const WFX = 118;
@@ -749,7 +766,7 @@
       if (y < top) return null;
       if (Math.abs(x - WFX) < 6) return pick(CLIFF, 0.12 + (fbm(x / 3, y / 3) - 0.5) * 0.3, sx, sy);
       const inner = Math.abs(x - WFX) < 11 ? -0.18 : 0;
-      return rockPixel(x, y, sx, sy, { cw: 13, ch: 5, moss: 0.32, shade: inner - Math.max(0, (y - 112) / 40) });
+      return rockPixel(x, y, sx, sy, { bh: 4.2, tilt: 0.04, moss: 0.3, shade: inner - Math.max(0, (y - 112) / 40) });
     });
     for (let x = JCL.x0 + 4; x < JCL.x1 - 2; x += 2.5 + r() * 3) {
       if (Math.abs(x - WFX) < 9) continue;

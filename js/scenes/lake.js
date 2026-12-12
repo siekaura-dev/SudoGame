@@ -6,7 +6,7 @@
 
   const T = { x: 64, w: 11, climbX: 74, perchX: 84, hangX: 120, tipX: 146, branchY: 80, hangY: 85, facing: -1 };
   const WFX = 195;
-  const WF_TOP = 73;
+  const WF_TOP = 79;
   const WF_BOT = 127;
   const WATER_TOP = 127;
 
@@ -42,10 +42,10 @@
   const GRASS = ['#3f7a2c', '#4f8f34', '#62a63c', '#7cbc48', '#9ccf5a', '#c4e07a'].map(rgb);
   const LEAF = ['#1f4a1c', '#2e6626', '#3f8230', '#5c9e3a', '#86bc4e'];
 
-  mountains(mtx, [[92, 38, 50, 0.4], [134, 24, 52, 0.46], [168, 34, 40, 0.42], [206, 14, 62, 0.46], [248, 28, 46, 0.44], [282, 40, 40, 0.4], [334, 30, 56, 0.42]], 100, { hazeStart: 72 });
+  mountains(mtx, [[92, 57, 36, 0.4], [134, 42, 38, 0.46], [168, 50, 30, 0.42], [206, 38, 44, 0.46], [248, 44, 34, 0.44], [282, 58, 30, 0.4], [334, 51, 40, 0.42]], 100, { hazeStart: 80 });
 
-  const leftTop = (x) => (x < 186 ? Math.min(58 + (x - 120) * 0.06, 20 + Math.max(0, x - 46) * 0.95) + 2.5 * Math.sin(x * 0.19) + 1.5 * Math.sin(x * 0.61) : 999);
-  const rightTop = (x) => (x > 204 ? Math.max(12, Math.min(64 - (x - 204) * 0.05, 64 - (x - 262) * 0.85)) + 2.5 * Math.sin(x * 0.17) + 1.5 * Math.sin(x * 0.55) : 999);
+  const leftTop = (x) => (x < 186 ? Math.min(66 + (x - 120) * 0.05, 22 + Math.max(0, x - 46) * 0.95) + 2.5 * Math.sin(x * 0.19) + 1.5 * Math.sin(x * 0.61) : 999);
+  const rightTop = (x) => (x > 204 ? Math.max(14, Math.min(71 - (x - 204) * 0.05, 71 - (x - 262) * 0.85)) + 2.5 * Math.sin(x * 0.17) + 1.5 * Math.sin(x * 0.55) : 999);
   const notch = (x) => (Math.abs(x - WFX) <= 10 ? WF_TOP - 1 + Math.pow(Math.abs(x - WFX) / 10, 2) * -6 : 999);
   const cliffTop = (x) => Math.min(leftTop(x), rightTop(x), notch(x));
 
@@ -59,7 +59,7 @@
       let shade = -Math.max(0, (y - 110) / 36);
       if (dg < 16) shade -= (16 - dg) / 40;
       if (y - top < 1.2) return CLIFF[5];
-      return rockPixel(x, y, sx, sy, { cw: 24, ch: 8, moss: 0.34, shade });
+      return rockPixel(x, y, sx, sy, { bh: 6, tilt: x < WFX ? 0.07 : -0.05, moss: 0.32, shade });
     });
     for (let x = 2; x < LW; x += 2.6 + r() * 3.4) {
       if (Math.abs(x - WFX) < 13) continue;
@@ -207,13 +207,13 @@
     }
     R(c, '#ffffff', WFX - 7 + od, WF_TOP - 1, 14, 1.2);
     const rx = WFX + 1 + od;
-    disc(c, rx, 99, 3.6, '#46484c');
-    disc(c, rx - 0.6, 98.4, 2.6, '#6a6c70');
-    disc(c, rx - 1.2, 97.6, 1.2, '#8e9094');
+    disc(c, rx, 103, 3.6, '#46484c');
+    disc(c, rx - 0.6, 102.4, 2.6, '#6a6c70');
+    disc(c, rx - 1.2, 101.6, 1.2, '#8e9094');
     for (let i = 0; i < 8; i++) {
       const s = Math.sin(t * 9 + i * 1.7);
-      R(c, s > 0 ? '#ffffff' : '#d8f2ee', rx - 4 + i, 95.5 + Math.sin(t * 6 + i) * 0.6, 1, 1);
-      R(c, '#e6f6f4', rx - 3 + i * 0.8, 103 + ((t * 20 + i * 3) % 8), 0.8, 1.2);
+      R(c, s > 0 ? '#ffffff' : '#d8f2ee', rx - 4 + i, 99.5 + Math.sin(t * 6 + i) * 0.6, 1, 1);
+      R(c, '#e6f6f4', rx - 3 + i * 0.8, 107 + ((t * 20 + i * 3) % 8), 0.8, 1.2);
     }
   }
 
