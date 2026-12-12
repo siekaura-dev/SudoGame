@@ -184,6 +184,21 @@
     R(bx, '#432c1a', T.x - 3, 111, 2, 2);
   })();
 
+  const [treeC, tcx] = mk(SW, SH);
+  (function buildTreeOverlay() {
+    const r = rng(91);
+    tcx.save();
+    tcx.beginPath();
+    tcx.rect(0, 120 * K, SW, SH);
+    tcx.clip();
+    limb(tcx, [[T.x, 151], [T.x - 1, 120], [T.x - 3, 96], [T.x - 5, 66]], T.w + 2, T.w - 4, { moss: 0.24, seed: 7 });
+    for (const [ex, ey, w] of [[T.x - 13, 151, 5], [T.x + 14, 151, 5], [T.x - 6, 153, 3.5], [T.x + 7, 153, 3.2]]) limb(tcx, [[T.x + (ex < T.x ? -2 : 2), 141], [T.x + (ex - T.x) * 0.45, 147], [ex, ey]], w, 1, { seed: ex + 50 });
+    limb(tcx, [[T.x + 2, 124], [86, 126], [108, 129], [130, 127]], 4.6, 1.6, { seed: 26 });
+    vine(tcx, 88, 127, 104, 129, 3, r);
+    puffs(tcx, [[131, 123, 7], [137, 127, 4.5], [110, 124, 4]], r, LEAF);
+    tcx.restore();
+  })();
+
   (function buildFore() {
     const r = rng(77);
     for (let x = -4; x < 140; x += 1.2) {
@@ -323,6 +338,7 @@
   const glints = Array.from({ length: 26 }, (_, i) => ({ x: 14 + ((i * 37) % 96), y: 36 + ((i * 23) % 70), p: i * 1.3 }));
   function drawNear(c) {
     const t = G.time;
+    c.drawImage(treeC, 0, 0);
     for (const g of glints) {
       const a = Math.sin(t * 1.7 + g.p);
       if (a < 0.6) continue;
