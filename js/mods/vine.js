@@ -3,13 +3,18 @@ Game.mod({
   name: 'Vine Swing',
   init(G) {
     const m = G.monkey;
+    const rr = G.rand;
     const { R } = G.gfx;
-    const P = { x: 218, y: 77 };
-    const L = 32;
+    const SPOTS = {
+      jungle: { x: 218, y: 77, L: 32, exit: 'land' },
+      lake: { x: 128, y: 84, L: 32, exit: 'water' },
+    };
     const GRIP = 29;
     const W = (Math.PI * 2) / 1.8;
+    const WATER_Y = G.GROUND + 7;
     const V = { a: 0, va: 0, held: false, amp: 0.05, ph: 0 };
     const LEAVES = ['#6aae44', '#4f9a36', '#86c454'];
+    const spot = () => SPOTS[G.scene];
 
     if (G.audio) {
       G.audio.define('giggle', ({ tone }) => {
@@ -23,7 +28,10 @@ Game.mod({
       return { hy: 1, armF: [-4, -10, 1], armB: [2, -10, 1], legF: [1 + k, 1], legB: [-1 + k, 1], mouth: Math.floor(G.time * 7) % 2 === 0 };
     });
 
-    const hand = () => ({ x: P.x + Math.sin(V.a) * L, y: P.y + Math.cos(V.a) * L });
+    const hand = () => {
+      const P = spot();
+      return { x: P.x + Math.sin(V.a) * P.L, y: P.y + Math.cos(V.a) * P.L };
+    };
 
     G.on('update', (dt) => {
       if (V.held) return;
@@ -35,8 +43,9 @@ Game.mod({
     });
 
     G.on('ground', (ctx) => {
-      if (G.scene !== 'jungle') return;
-      const len = L + 6;
+      const P = spot();
+      if (!P) return;
+      const len = P.L + 6;
       const bend = G.clamp(-V.va * 0.06, -0.12, 0.12);
       let lx = P.x;
       let ly = P.y;
@@ -68,20 +77,84 @@ Game.mod({
       m.y = h.y + GRIP;
     }
 
+    function splash(x, y, n) {
+      const cols = ['#e8f8ff', '#ffffff', '#9bdaee'];
+      for (let i = 0; i < n; i++) G.fx.emit({ x: x + rr(-7, 7), y, vx: rr(-45, 45), vy: -rr(50, 110), g: 220, life: 0.7, c: cols[i % 3], s: 1 });
+    }
+
+    function* landOnGround(g) {
+      const fx0 = m.x;
+      const fy0 = m.y;
+      m.facing = -1;
+      m.pose = 'jump';
+      yield* g.tween(0.45, (u) => {
+        m.x = fx0 - 10 * u;
+        m.y = fy0 + (g.GROUND - fy0) * u - 6 * 4 * u * (1 - u);
+      });
+      m.y = g.GROUND;
+      if (g.audio) g.audio.play('land');
+      yield* g.tween(0.2, (u) => {
+        m.squash = 0.25 * (1 - u);
+      });
+      m.squash = 0;
+      g.say('Hahaha! Again!');
+      yield* g.wait(1.2, 'idle');
+    }
+
+    function* splashIntoLake(g) {
+      const x0 = m.x;
+      const y0 = m.y;
+      const x1 = g.scenes.lake.shoreX + 32;
+      m.facing = 1;
+      m.pose = 'flip';
+      g.say('Cannonball!');
+      yield* g.tween(0.9, (u) => {
+        m.x = x0 + (x1 - x0) * u;
+        m.y = y0 - 14 * 4 * u * (1 - u) + (WATER_Y - y0) * u * u;
+        m.rot = Math.PI * 2 * u;
+        if (Math.random() < 0.4) g.fx.sparkle(m.x, m.y - 12, '#ffffff');
+      });
+      m.rot = 0;
+      m.loc = 'water';
+      m.y = WATER_Y;
+      splash(m.x, g.GROUND - 2, 32);
+      splash(m.x, g.GROUND - 2, 16);
+      g.shake(0.3, 1.6);
+      if (g.audio) g.audio.play('plop');
+      m.pose = 'swim';
+      yield* g.tween(0.45, (u) => {
+        m.y = WATER_Y + 26 * u;
+      });
+      for (let k = 0; k < 8; k++) g.fx.emit({ x: m.x + rr(-6, 6), y: g.GROUND - 2, vx: rr(-6, 6), vy: -rr(12, 30), g: -4, life: 0.9, c: '#e8f8ff', s: 1 });
+      yield* g.wait(0.8, 'swim');
+      yield* g.tween(0.45, (u) => {
+        m.y = WATER_Y + 26 * (1 - u);
+      });
+      splash(m.x, g.GROUND - 2, 10);
+      if (g.audio) g.audio.play('giggle');
+      g.say('Hahaha! Splash!');
+      yield* g.moveTo(m.x + 14, WATER_Y, 22, 'swim');
+      yield* g.wait(0.6, 'swim');
+      yield* g.moves.leaveWater();
+      g.say('Again! Ook ook!');
+      yield* g.wait(1, 'idle');
+    }
+
     G.command({
       id: 'vine-swing',
       aliases: [/\bswing\b/, /\bvines?\b/, /\btarzan\b/],
-      help: 'Grab the vine and swing from the tree, laughing',
+      help: 'Grab the vine and swing from the tree, laughing (at the lake, splash into the water)',
       example: 'swing on the vine',
       priority: 12,
       run: function* (g) {
-        if (g.scene !== 'jungle') {
+        const P = spot();
+        if (!P) {
           g.say('No vines here.');
           return;
         }
         yield* g.moves.toGround();
         yield* g.walkTo(hand().x);
-        m.facing = -1;
+        m.facing = P.exit === 'water' ? 1 : -1;
         g.say('Ooh, a vine!');
         yield* g.wait(0.5, 'reach');
         if (g.audio) g.audio.play('jump');
@@ -105,15 +178,20 @@ Game.mod({
           [5.6, 'Hee hee hee!'],
           [7.8, 'Wheee!'],
         ];
+        const toWater = P.exit === 'water';
+        const T2 = toWater ? 7.2 : T;
         let t = 0;
         let li = 0;
         let prevSign = 0;
-        while (t < T) {
+        const step = () => {
           t += g.dt;
-          const a = amp(t) * Math.sin(W * t);
+          const a = amp(Math.min(t, T)) * Math.sin(W * t);
           V.va = (a - V.a) / Math.max(g.dt, 1e-4);
           V.a = a;
           place();
+        };
+        while (t < T2) {
+          step();
           m.facing = V.va < 0 ? -1 : 1;
           const sign = Math.sign(V.a);
           if (sign !== prevSign && prevSign !== 0 && amp(t) > 0.35 && g.audio && Math.random() < 0.6) g.audio.play('giggle');
@@ -125,34 +203,17 @@ Game.mod({
           if (amp(t) > 0.5 && Math.random() < 0.06) G.fx.sparkle(m.x, m.y - 14, '#fff6a8');
           yield;
         }
-        while (!(Math.abs(V.va) < 0.25 && V.a < -0.15)) {
-          t += g.dt;
-          const a = amp(Math.min(t, T)) * Math.sin(W * t);
-          V.va = (a - V.a) / Math.max(g.dt, 1e-4);
-          V.a = a;
-          place();
+        const atEnd = () => Math.abs(V.va) < 0.3 && (toWater ? V.a > 0.15 : V.a < -0.15);
+        for (let guard = 0; !atEnd() && guard < 600; guard++) {
+          step();
           yield;
         }
         V.held = false;
         V.amp = Math.abs(V.a);
-        V.ph = -Math.PI / 2;
-        m.pose = 'jump';
+        V.ph = toWater ? Math.PI / 2 : -Math.PI / 2;
         if (g.audio) g.audio.play('whoosh');
-        const fx0 = m.x;
-        const fy0 = m.y;
-        m.facing = -1;
-        yield* g.tween(0.45, (u) => {
-          m.x = fx0 - 10 * u;
-          m.y = fy0 + (g.GROUND - fy0) * u - 6 * 4 * u * (1 - u);
-        });
-        m.y = g.GROUND;
-        if (g.audio) g.audio.play('land');
-        yield* g.tween(0.2, (u) => {
-          m.squash = 0.25 * (1 - u);
-        });
-        m.squash = 0;
-        g.say('Hahaha! Again!');
-        yield* g.wait(1.2, 'idle');
+        if (toWater) yield* splashIntoLake(g);
+        else yield* landOnGround(g);
       },
     });
   },
