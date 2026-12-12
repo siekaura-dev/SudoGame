@@ -79,22 +79,304 @@
     }
   }
   const LEAF = ['#0e4a2b', '#17723b', '#2a9a45', '#5cc85f', '#a6e27f'];
-  function foliage(ctx, cx, cy, r, blobs, rnd, pal) {
-    pal = pal || LEAF;
-    for (const [dx, dy] of blobs) disc(ctx, cx + dx + 1, cy + dy + 2, r, pal[0]);
-    for (const [dx, dy] of blobs) disc(ctx, cx + dx, cy + dy, r - 1, pal[1]);
-    for (const [dx, dy] of blobs) disc(ctx, cx + dx - 1, cy + dy - 2, Math.max(2, r - 4), pal[2]);
-    for (const [dx, dy] of blobs) disc(ctx, cx + dx - 2, cy + dy - 3, Math.max(2, r - 7), pal[3]);
-    for (const [dx, dy] of blobs) {
-      for (let i = 0; i < r * 3; i++) {
-        const a = rnd() * Math.PI * 2;
-        const d = rnd() * r * 0.85;
-        const x = cx + dx + Math.cos(a) * d;
-        const y = cy + dy + Math.sin(a) * d;
-        const hi = y < cy + dy - r * 0.2;
-        R(ctx, hi ? pal[4] : pal[0], x, y, 1.4, 0.8);
+  function hash2(i, j) {
+    let h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function vnoise(x, y) {
+    const i = Math.floor(x);
+    const j = Math.floor(y);
+    let u = x - i;
+    let v = y - j;
+    u = u * u * (3 - 2 * u);
+    v = v * v * (3 - 2 * v);
+    const a = hash2(i, j);
+    const b = hash2(i + 1, j);
+    const c = hash2(i, j + 1);
+    const d = hash2(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const fbm = (x, y) => 0.55 * vnoise(x, y) + 0.3 * vnoise(x * 2.03 + 17, y * 2.03 + 5) + 0.15 * vnoise(x * 4.1 + 3, y * 4.1 + 11);
+  const palCache = new Map();
+  const toRGB = (pal) => {
+    if (typeof pal[0] !== 'string') return pal;
+    const key = pal.join();
+    if (!palCache.has(key)) palCache.set(key, pal.map(rgb));
+    return palCache.get(key);
+  };
+  function pick(pal, t, sx, sy) {
+    pal = toRGB(pal);
+    t = Math.min(0.999, Math.max(0, t)) * (pal.length - 1);
+    const i = Math.min(pal.length - 2, Math.floor(t));
+    return t - i > bay(sx, sy) ? pal[i + 1] : pal[i];
+  }
+  const cssCache = new Map();
+  const css = (c) => {
+    const k = (c[0] << 16) | (c[1] << 8) | c[2];
+    let v = cssCache.get(k);
+    if (!v) {
+      v = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+      cssCache.set(k, v);
+    }
+    return v;
+  };
+  const mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+  function paint(ctx, x0, y0, w, h, fn) {
+    const X0 = Math.max(0, Math.floor(x0 * K));
+    const Y0 = Math.max(0, Math.floor(y0 * K));
+    const X1 = Math.min(ctx.canvas.width, Math.ceil((x0 + w) * K));
+    const Y1 = Math.min(ctx.canvas.height, Math.ceil((y0 + h) * K));
+    if (X1 <= X0 || Y1 <= Y0) return;
+    const img = ctx.getImageData(X0, Y0, X1 - X0, Y1 - Y0);
+    const d = img.data;
+    const Wp = X1 - X0;
+    for (let y = Y0; y < Y1; y++) {
+      for (let x = X0; x < X1; x++) {
+        const c = fn((x + 0.5) / K, (y + 0.5) / K, x, y);
+        if (!c) continue;
+        const k = ((y - Y0) * Wp + (x - X0)) * 4;
+        d[k] = c[0];
+        d[k + 1] = c[1];
+        d[k + 2] = c[2];
+        d[k + 3] = 255;
       }
     }
+    ctx.putImageData(img, X0, Y0);
+  }
+
+  function puff(ctx, cx, cy, r, pal, seed) {
+    const P = toRGB(pal);
+    const amp = Math.min(0.26, 1.4 / r);
+    paint(ctx, cx - r - 2, cy - r - 2, 2 * r + 4, 2 * r + 4, (x, y, sx, sy) => {
+      const dx = (x - cx) / r;
+      const dy = (y - cy) / r;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const e = d + (vnoise(x / 1.8 + seed, y / 1.8 - seed) - 0.5) * 2 * amp;
+      if (e > 1) return null;
+      const nz = Math.sqrt(Math.max(0, 1 - d * d));
+      const leaf = vnoise(x / 1.25 + seed * 3.1, y / 1.05 + seed);
+      let l = -dx * 0.45 - dy * 0.75 + nz * 0.5 + (leaf - 0.5) * 0.85;
+      if (e > 0.86) l -= 0.5;
+      if (leaf < 0.15 && d < 0.85) return P[0];
+      if (leaf > 0.84 && l > 0.5) return P[P.length - 1];
+      return pick(P, (l + 0.6) / 1.75, sx, sy);
+    });
+  }
+  function foliage(ctx, cx, cy, r, blobs, rnd, pal) {
+    pal = pal || LEAF;
+    for (const [dx, dy] of blobs) disc(ctx, cx + dx + 0.5, cy + dy + 1.5, r, pal[0]);
+    const order = blobs.slice().sort((a, b) => a[1] - b[1]);
+    for (const [dx, dy] of order) puff(ctx, cx + dx, cy + dy, r, pal, rnd() * 60);
+  }
+  function puffs(ctx, list, rnd, pal) {
+    pal = pal || LEAF;
+    for (const [x, y, r] of list) disc(ctx, x + 0.5, y + 1.5, r, pal[0]);
+    for (const [x, y, r] of list.slice().sort((a, b) => a[1] - b[1])) puff(ctx, x, y, r, pal, rnd() * 60);
+  }
+
+  const SNOW_L = ['#dfe8f6', '#f2f6fc', '#ffffff'].map(rgb);
+  const SNOW_D = ['#9cadcf', '#b3c1dd', '#c8d3ea'].map(rgb);
+  const MROCK_L = ['#7a84a0', '#929bb4', '#aab2c6'].map(rgb);
+  const MROCK_D = ['#4c5470', '#5c6580', '#6c7690'].map(rgb);
+  function mountains(ctx, peaks, baseY, o) {
+    o = o || {};
+    const haze = rgb(o.haze || '#a9bfdc');
+    const hz0 = o.hazeStart != null ? o.hazeStart : baseY - 40;
+    const fade = o.fade || 0;
+    const w = ctx.canvas.width / K;
+    paint(ctx, 0, 0, w, baseY + 1, (x, y, sx, sy) => {
+      let top = 1e9;
+      let p = null;
+      for (const q of peaks) {
+        const t = q[1] + Math.abs(x - q[0]) * ((baseY - q[1]) / q[2]);
+        if (t < top) {
+          top = t;
+          p = q;
+        }
+      }
+      const H = baseY - p[1];
+      const jag = (vnoise(x / 2.2, p[0]) - 0.5) * 3.6 + (vnoise(x / 0.8, 9) - 0.5) * 1.3;
+      top += jag * Math.min(1, (top - p[1]) / 5 + 0.3);
+      if (y < top) return null;
+      const v = (y - p[1]) / H;
+      const k = H / p[2];
+      const rx = p[0] + v * p[2] * 0.12 + (vnoise(y / 3, p[0] + 3) - 0.5) * 7 * v;
+      const lit = x < rx;
+      const sgn = lit ? -1 : 1;
+      const u = x - p[0] - (sgn * (y - p[1])) / (k * 1.25);
+      const streak = vnoise(u / 1.6 + (lit ? 0 : 40), y / 6);
+      const snowFrac = p[3] != null ? p[3] : 0.42;
+      const snowLine = p[1] + H * snowFrac + (vnoise(x / 2.4, 4) - 0.5) * 7 + (0.5 - streak) * 16;
+      let c;
+      if (y < snowLine) c = pick(lit ? SNOW_L : SNOW_D, 0.75 - (streak > 0.64 ? 0.6 : 0) - v * 0.35, sx, sy);
+      else c = pick(lit ? MROCK_L : MROCK_D, 0.5 + (streak - 0.5) * 1.2 + (fbm(x / 3, y / 3) - 0.5) * 0.5, sx, sy);
+      if (y > hz0 && ((y - hz0) / (baseY - hz0)) * 0.9 > bay(sx, sy)) c = haze;
+      return fade ? mix(c, haze, fade) : c;
+    });
+  }
+
+  const CLIFF = ['#3c3f44', '#53565c', '#6a6d72', '#838588', '#9d9e9e', '#b8b8b4', '#d2d1ca'].map(rgb);
+  const MOSSP = ['#3d6a2a', '#578a34', '#76a844', '#9cc658'].map(rgb);
+  function worley(x, y, cw, ch) {
+    const ci = Math.floor(x / cw);
+    const cj = Math.floor(y / ch);
+    let d1 = 1e9;
+    let d2 = 1e9;
+    let fx = 0;
+    let fy = 0;
+    let id = 0;
+    for (let j = cj - 1; j <= cj + 1; j++) {
+      for (let i = ci - 1; i <= ci + 1; i++) {
+        const px = (i + 0.15 + 0.7 * hash2(i, j)) * cw;
+        const py = (j + 0.15 + 0.7 * hash2(j + 91, i - 37)) * ch;
+        const d = Math.hypot(x - px, (y - py) * 1.7);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          fx = px;
+          fy = py;
+          id = hash2(i * 7 + 3, j * 13 + 1);
+        } else if (d < d2) d2 = d;
+      }
+    }
+    return { e: d2 - d1, fx, fy, id };
+  }
+  function rockPixel(x, y, sx, sy, o) {
+    o = o || {};
+    const a = worley(x + (vnoise(y / 3, 7) - 0.5) * 3, y, o.cw || 15, o.ch || 6);
+    const crackOn = vnoise(x / 7 + 3, y / 5) > 0.42;
+    if (crackOn && a.e < 0.5) return a.e < 0.28 ? CLIFF[0] : CLIFF[1];
+    if (vnoise(x / 1.1, y / 9) > 0.88 && fbm(x / 5, y / 5) > 0.5) return CLIFF[1];
+    let t = 0.36 + a.id * 0.26 + (fbm(x / 4, y / 4) - 0.5) * 0.5 + (o.shade || 0);
+    if (crackOn && a.e < 1.4) t += y < a.fy ? 0.26 : -0.2;
+    const b = worley(x + 50, y + 20, 4.4, 3.3);
+    if (b.e < 0.32 && fbm(x / 6, y / 6) > 0.45) t -= 0.22;
+    if (o.moss) {
+      const m = fbm(x / 9 + 5, y / 6 + 2);
+      if (m > 1 - o.moss && (y < a.fy || a.e < 2.2)) return pick(MOSSP, ((m - (1 - o.moss)) / o.moss) * 1.4 + (y < a.fy - 1 ? 0.25 : 0), sx, sy);
+    }
+    return pick(CLIFF, t, sx, sy);
+  }
+
+  const BARK = ['#2a1c10', '#432c1a', '#5c4026', '#785632', '#957042', '#b28c58'].map(rgb);
+  function limb(ctx, pts, w0, w1, o) {
+    o = o || {};
+    const P = o.pal ? toRGB(o.pal) : BARK;
+    const bez = (t) => {
+      let q = pts.map((p) => p.slice());
+      while (q.length > 1) {
+        const n = [];
+        for (let i = 0; i < q.length - 1; i++) n.push([q[i][0] + (q[i + 1][0] - q[i][0]) * t, q[i][1] + (q[i + 1][1] - q[i][1]) * t]);
+        q = n;
+      }
+      return q[0];
+    };
+    let len = 0;
+    let prev = bez(0);
+    for (let i = 1; i <= 24; i++) {
+      const q = bez(i / 24);
+      len += Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+      prev = q;
+    }
+    const steps = Math.ceil(len * 2.4);
+    const seed = o.seed || pts[0][0] * 1.7 + pts[0][1];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const p = bez(t);
+      const q1 = bez(Math.min(1, t + 0.01));
+      const q0 = bez(Math.max(0, t - 0.01));
+      let tx = q1[0] - q0[0];
+      let ty = q1[1] - q0[1];
+      const tl = Math.hypot(tx, ty) || 1;
+      tx /= tl;
+      ty /= tl;
+      const nx = -ty;
+      const ny = tx;
+      const w = (w0 + (w1 - w0) * Math.pow(t, o.taper || 1)) / 2;
+      const s = t * len;
+      for (let k = -w; k <= w; k += 0.45) {
+        const x = p[0] + nx * k;
+        const y = p[1] + ny * k;
+        const side = k / w;
+        const l = (-nx * side * 0.55 - ny * side * 0.85) * 0.9;
+        const streak = vnoise(side * w * 1.1 + seed, s / 3);
+        let tt = 0.52 + l * 0.42 + (streak - 0.5) * 0.65;
+        if (Math.abs(side) > 0.84) tt -= 0.38;
+        let c;
+        if (o.moss && l > 0 && vnoise(side * 2.5 + seed + 9, s / 4) > 1 - o.moss) c = pick(MOSSP, 0.3 + l, Math.floor(x * K), Math.floor(y * K));
+        else c = pick(P, tt, Math.floor(x * K), Math.floor(y * K));
+        R(ctx, css(c), x, y, 0.55, 0.55);
+      }
+    }
+  }
+  function vine(ctx, x0, y0, x1, y1, sag, rnd) {
+    for (let t = 0; t <= 1; t += 0.015) {
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
+      R(ctx, '#3f7a2e', x, y, 0.8, 0.8);
+      if (rnd() < 0.18) {
+        R(ctx, '#6aae44', x + (rnd() < 0.5 ? -1 : 0.6), y + 0.4, 1.2, 0.9);
+        R(ctx, '#2c5a22', x, y + 1, 0.8, 0.6);
+      }
+    }
+  }
+  function pine(ctx, cx, baseY, h, w, pal) {
+    pal = pal || ['#123526', '#1d4a34', '#2c6a44', '#4c9a5c'];
+    R(ctx, '#3a2a1c', cx - 0.6, baseY - 2.5, 1.2, 3);
+    const tiers = Math.max(3, Math.round(h / 4));
+    for (let r = 0; r < h; r += 0.55) {
+      const tier = ((r / h) * tiers) % 1;
+      const hw = Math.max(0.5, (w / 2) * (r / h) * (0.55 + 0.45 * tier));
+      const y = baseY - 2.5 - (h - r);
+      R(ctx, pal[1], cx - hw, y, hw * 2, 0.6);
+      R(ctx, pal[2], cx - hw, y, hw * 0.85, 0.6);
+      R(ctx, pal[0], cx + hw * 0.45, y, hw * 0.55, 0.6);
+      if (tier > 0.82) R(ctx, pal[0], cx - hw, y, hw * 2, 0.6);
+      if (tier < 0.14) R(ctx, pal[3], cx - hw, y, hw * 0.55, 0.6);
+    }
+  }
+  function boulder(ctx, cx, cy, rw, o) {
+    o = o || {};
+    const rh = rw * (o.flat || 0.62);
+    R(ctx, 'rgba(20,24,28,0.45)', cx - rw * 0.55, cy + rh * 0.55, rw * 1.1, 1.2);
+    paint(ctx, cx - rw / 2 - 1, cy - rh - 1, rw + 2, rh * 2 + 2, (x, y, sx, sy) => {
+      const dx = (x - cx) / (rw / 2);
+      const dy = (y - cy) / rh;
+      const d = dx * dx + dy * dy + (vnoise(x * 1.3 + cx, y * 1.3) - 0.5) * 0.25;
+      if (d > 1 || dy > 0.62) return null;
+      let l = -dx * 0.45 - dy * 0.8 + (fbm(x / 1.6 + cx, y / 1.6) - 0.5) * 0.5;
+      if (d > 0.78) l -= 0.35;
+      if (o.moss && dy < -0.25 && vnoise(x / 1.6 + cy, y / 1.4) > 1 - o.moss) return pick(MOSSP, 0.4 + l * 0.5, sx, sy);
+      if (o.wet && dy > 0.38) return pick(CLIFF, 0.2 + l * 0.3, sx, sy);
+      return pick(CLIFF, 0.48 + l * 0.42, sx, sy);
+    });
+  }
+
+  const CLOUDP = ['#9fb6d2', '#c4d4e8', '#e4edf7', '#ffffff'].map(rgb);
+  function cloudSprite(seed, w, h) {
+    const r = rng(seed);
+    const blobs = [];
+    const n = 3 + Math.floor(w / 9);
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      const rad = h * (0.32 + 0.6 * Math.sin(u * Math.PI)) * (0.75 + r() * 0.4);
+      blobs.push([w * (0.06 + 0.88 * u) + (r() - 0.5) * 3, h - rad * 0.72, rad]);
+    }
+    const [c, x] = mk(w * K, (h + 1) * K);
+    paint(x, 0, 0, w, h + 1, (px, py, sx, sy) => {
+      if (py > h) return null;
+      let best = -9;
+      for (const [bx0, by0, br] of blobs) {
+        const dx = px - bx0;
+        const dy = py - by0;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= br) best = Math.max(best, (-dy / br) * 0.8 - (dx / br) * 0.2 + (1 - d / br) * 0.35);
+      }
+      if (best === -9) return null;
+      return pick(CLOUDP, 0.38 + best * 0.62 - (py > h - 1.5 ? 0.35 : 0), sx, sy);
+    });
+    return { c, w, h };
   }
   function frond(ctx, x0, y0, ang, len, dark, light) {
     const dx = Math.cos(ang);
@@ -111,7 +393,7 @@
     }
   }
 
-  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, ditherGrad, disc, foliage, frond, lerp };
+  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, ditherGrad, disc, foliage, puffs, puff, frond, lerp, hash2, vnoise, fbm, pick, paint, css, mix, mountains, worley, rockPixel, limb, vine, pine, boulder, CLIFF, MOSSP, BARK };
   G.scenes = {};
 
   const sprites = (G.sprites = {});
@@ -425,106 +707,127 @@
   })();
 
   (function () {
-    const ridge = (x) => 74 + 16 * Math.abs(Math.sin(x * 0.021 + 0.6)) + 6 * Math.sin(x * 0.07 + 1) + 3 * Math.sin(x * 0.19);
-    let prev = ridge(0);
-    for (let x = 0; x < LW; x += 0.5) {
-      const top = ridge(x);
-      for (let y = Math.floor(top); y < 140; y += 0.5) {
-        const t = (y - 70) / 70;
-        const hazy = t > bay(Math.floor(x * K), Math.floor(y * K)) * 1.2;
-        let c = hazy ? '#9ec6dc' : '#6f9fc4';
-        if (y - top < 2 && top < prev) c = '#a8cde6';
-        else if (y - top < 3 && top >= prev) c = '#5b88b0';
-        R(mtx, c, x, y, 0.5, 0.5);
-      }
-      prev = top;
-    }
+    mountains(mtx, [[44, 48, 34, 0.46], [92, 32, 40, 0.44], [140, 24, 46, 0.42], [186, 54, 30, 0.4], [262, 60, 40, 0.38], [318, 50, 40, 0.42], [366, 62, 34, 0.4]], 114, { hazeStart: 84 });
   })();
 
   const WFX = 118;
+  const WF_TOP = 88;
+  const JCL = { x0: 62, x1: 196 };
+  const jCliffTop = (x) => {
+    if (x < JCL.x0 || x > JCL.x1) return 999;
+    const e = Math.min(x - JCL.x0, JCL.x1 - x);
+    let t = 84 + 3 * Math.sin(x * 0.21) + 2 * Math.sin(x * 0.67) + Math.max(0, 12 - e) * 1.6;
+    if (Math.abs(x - WFX) < 6) t = WF_TOP;
+    return t;
+  };
   (function () {
     const r = rng(3);
-    for (let x = 0; x < LW; x += 0.5) {
-      const top = 98 + 7 * Math.sin(x * 0.09) + 5 * Math.sin(x * 0.23 + 2);
-      for (let y = Math.floor(top); y < 126; y += 0.5) {
-        const t = (y - top) / (126 - top);
-        const c = y - top < 2 ? '#56ad8f' : t > bay(Math.floor(x * K), Math.floor(y * K)) * 1.1 ? '#256e5a' : '#3a8c76';
-        R(fcx, c, x, y, 0.5, 0.5);
-      }
-    }
-    for (let i = 0; i < 14; i++) {
+    const HILL = ['#245e4c', '#2f725a', '#3c866a', '#4f9a7a', '#68b08e'].map(rgb);
+    const hillTop = (x) => 96 + 6 * Math.sin(x * 0.07) + 4 * Math.sin(x * 0.19 + 2) + 2 * Math.sin(x * 0.5);
+    paint(fcx, 0, 88, LW, 40, (x, y, sx, sy) => {
+      const top = hillTop(x);
+      if (y < top) return null;
+      const d = y - top;
+      const blob = vnoise(x / 7, y / 6);
+      let t = 0.75 - d / 28 + (blob - 0.5) * 0.5;
+      if (d < 1.2) t = 0.98;
+      return pick(HILL, t, sx, sy);
+    });
+    for (let i = 0; i < 18; i++) {
       const x = r() * LW;
-      if (Math.abs(x - WFX) < 24) continue;
-      disc(fcx, x, 100 + r() * 10, 6 + Math.floor(r() * 3), '#3a8c76');
-      disc(fcx, x - 1, 98 + r() * 10, 4, '#56ad8f');
+      if (x > JCL.x0 - 6 && x < JCL.x1 + 6) continue;
+      const y = hillTop(x) + 6 + r() * 12;
+      const rad = 4 + r() * 3;
+      paint(fcx, x - rad, y - rad, rad * 2, rad * 2, (px, py, sx, sy) => {
+        const d = Math.hypot(px - x, py - y) / rad;
+        if (d > 1) return null;
+        return pick(HILL, 0.55 + (1 - d) * 0.4 - (py - y) / rad * 0.3, sx, sy);
+      });
     }
-    fcx.clearRect(Math.round((WFX - 18) * K), Math.round(70 * K), Math.round(36 * K), Math.round(56 * K));
-    for (let x = WFX - 17; x <= WFX + 17; x += 0.5) {
-      const top = 80 + 5 * Math.abs(Math.sin(x * 0.4)) + (Math.abs(x - WFX) > 12 ? (Math.abs(x - WFX) - 12) * 1.4 : 0);
-      for (let y = Math.floor(top); y < 126; y += 0.5) {
-        const tt = (x - (WFX - 17)) / 34 + (r() - 0.5) * 0.15;
-        const v = tt + (y - top) / 90;
-        let c = v < 0.3 ? '#a7b6bf' : v < 0.55 ? '#7d8a94' : v < 0.8 ? '#5e6b76' : '#46515c';
-        if (r() < 0.04) c = '#34404a';
-        R(fcx, c, x, y, 0.5, 0.5);
-      }
+    paint(fcx, JCL.x0, 70, JCL.x1 - JCL.x0, 56, (x, y, sx, sy) => {
+      const top = jCliffTop(x);
+      if (y < top) return null;
+      if (Math.abs(x - WFX) < 6) return pick(CLIFF, 0.12 + (fbm(x / 3, y / 3) - 0.5) * 0.3, sx, sy);
+      const inner = Math.abs(x - WFX) < 11 ? -0.18 : 0;
+      return rockPixel(x, y, sx, sy, { cw: 13, ch: 5, moss: 0.32, shade: inner - Math.max(0, (y - 112) / 40) });
+    });
+    for (let x = JCL.x0 + 4; x < JCL.x1 - 2; x += 2.5 + r() * 3) {
+      if (Math.abs(x - WFX) < 9) continue;
+      if (r() < 0.55) pine(fcx, x, jCliffTop(x) + 1.5, 5 + r() * 6, 3.5 + r() * 2);
+      else puffs(fcx, [[x, jCliffTop(x) - 0.5, 2 + r() * 1.5]], r);
     }
-    foliage(fcx, WFX - 14, 86, 5, [[0, 0], [-3, 3]], r);
-    foliage(fcx, WFX + 14, 86, 5, [[0, 0], [3, 3]], r);
-    ditherGrad(fcx, 0, 124, LW, 16, ['#7ccbe0', '#4f9fc8', '#3b84b4']);
-    R(fcx, '#2d6e63', 0, 123, LW, 1);
-    for (let x = 0; x < LW; x += 1) if (r() < 0.12) R(fcx, '#2d6e63', x, 124 + Math.floor(r() * 3), 2, 1);
+    for (let i = 0; i < 9; i++) {
+      const x = JCL.x0 + 6 + r() * (JCL.x1 - JCL.x0 - 12);
+      const y = 94 + r() * 20;
+      if (Math.abs(x - WFX) < 10) continue;
+      R(fcx, '#3f7a2e', x, y, 0.8, 6 + r() * 6);
+    }
+    ditherGrad(fcx, 0, 123, LW, 16, ['#86d4e4', '#5cb4d4', '#4498c4']);
+    R(fcx, '#c8eef6', 0, 123, LW, 0.8);
+    for (const [x, rw] of [[96, 6], [104, 4], [128, 5], [136, 7], [146, 4], [86, 4], [160, 5]]) boulder(fcx, x, 122.5, rw, { wet: true, moss: 0.25 });
+    for (let x = 0; x < LW; x += 1) if (r() < 0.1) R(fcx, '#2d6e7a', x, 124.5 + r() * 3, 2, 0.6);
   })();
 
   (function () {
     const r = rng(11);
+    const MIDL = ['#0f5236', '#1a7a42', '#2fa04c', '#5cc462', '#a6e488'];
     for (const tx of [10, 52, 96, 150, 201, 262, 318, 350]) {
+      if (tx === 96 || tx === 150) continue;
       const top = 56 + Math.floor(r() * 20);
-      R(mdx, '#4a3322', tx - 2, top, 5, 140 - top);
-      R(mdx, '#35241a', tx + 1, top, 2, 140 - top);
-      R(mdx, '#6a4a30', tx - 2, top, 1, 140 - top);
-      foliage(mdx, tx, top, 11, [[-10, 6], [0, -5], [10, 6], [0, 9], [-5, 0], [6, 0]], r, ['#0f5a36', '#1b8744', '#33ad4f', '#69d06a', '#b4eb86']);
+      limb(mdx, [[tx, 141], [tx + (r() - 0.5) * 2, (141 + top) / 2], [tx, top + 10]], 5, 3.6, { seed: tx });
+      limb(mdx, [[tx, top + 14], [tx - 4, top + 8], [tx - 8, top + 3]], 2.4, 1.2, { seed: tx + 1 });
+      limb(mdx, [[tx, top + 14], [tx + 4, top + 7], [tx + 9, top + 4]], 2.4, 1.2, { seed: tx + 2 });
+      puffs(mdx, [[tx - 11, top + 5, 9], [tx + 11, top + 5, 9], [tx, top - 5, 10], [tx - 6, top - 1, 9], [tx + 6, top - 1, 9], [tx, top + 8, 9], [tx - 13, top + 10, 6], [tx + 13, top + 10, 6]], r, MIDL);
     }
     for (const px of [30, 124, 232, 292]) {
+      if (px === 124) continue;
       const top = 70 + Math.floor(r() * 10);
       for (let y = top; y < 140; y += 0.5) R(mdx, Math.floor(y) % 4 < 2 ? '#7a5a36' : '#5f4429', px + Math.sin(y * 0.05) * 2, y, 3, 0.5);
       for (const a of [-2.8, -2.2, -1.6, -0.9, -0.3, 0.2, 2.9]) frond(mdx, px + 1, top, a, 16, '#1b8744', '#33ad4f');
     }
-    for (let x = -4; x < LW; x += 14 + Math.floor(r() * 10)) {
+    for (let x = -4; x < LW; x += 12 + Math.floor(r() * 9)) {
       if (x > 176 && x < 206) continue;
-      foliage(mdx, x, 132, 7, [[-5, 1], [4, 0], [0, -3]], r);
+      puffs(mdx, [[x - 5, 133, 5.5], [x + 4, 132.5, 6], [x, 130, 5.5]], r);
     }
   })();
 
   (function () {
     const r = rng(7);
     const T = G.TREE;
-    ditherGrad(bx, 0, 133, W, 15, ['#3fae4b', '#2b9140', '#23773a']);
-    R(bx, '#7bdc6a', 0, 133, W, 1);
-    for (let x = 0; x < W; x += 0.7) {
-      const h = 1 + Math.floor(r() * 4);
-      R(bx, r() < 0.5 ? '#7bdc6a' : '#5cc85f', x, 133 - h, 0.7, h);
+    const GR = ['#23773a', '#2b9140', '#3fae4b', '#5cc85f', '#7bdc6a'].map(rgb);
+    paint(bx, 0, 131, W, 16, (x, y, sx, sy) => pick(GR, 0.75 - (y - 133) / 16 + (fbm(x / 5, y / 3) - 0.5) * 0.5, sx, sy));
+    R(bx, '#8fe478', 0, 133, W, 0.7);
+    for (let x = 0; x < W; x += 0.6) {
+      const h = 1 + r() * 4;
+      R(bx, r() < 0.4 ? '#8fe478' : r() < 0.6 ? '#2b9140' : '#5cc85f', x, 133 - h + 1, 0.6, h);
     }
-    ditherGrad(bx, 0, 146, W, 34, ['#a47a46', '#8a6236', '#6e4a28', '#5a3b20']);
-    R(bx, '#c49a5e', 0, 146, W, 1);
-    for (let i = 0; i < 360; i++) {
-      R(bx, r() < 0.5 ? '#4e331b' : '#b88f58', r() * W, 148 + r() * 32, 1 + r() * 1.5, 0.7);
-    }
-    for (let i = 0; i < 9; i++) {
+    const DIRT = ['#4e3420', '#5e4028', '#704e30', '#86603a', '#9c7448', '#b48a58'].map(rgb);
+    paint(bx, 0, 146, W, 34, (x, y, sx, sy) => {
+      const n = fbm(x / 7, y / 3.5);
+      let t = 0.72 - (y - 146) / 50 + (n - 0.5) * 0.7;
+      if (y < 147) t = 0.98;
+      if (vnoise(x / 1.4, y / 1.1) > 0.86) t -= 0.35;
+      return pick(DIRT, t, sx, sy);
+    });
+    for (let i = 0; i < 24; i++) {
       const x = r() * W;
-      const y = 156 + r() * 20;
-      R(bx, '#3b2a1c', x, y + 2, 5, 1);
-      R(bx, '#8d8478', x, y, 5, 2);
-      R(bx, '#b9b0a2', x, y, 3, 1);
-      R(bx, '#a49b8d', x + 3, y + 1, 2, 1);
+      const y = 150 + r() * 26;
+      for (let k = 0; k < 5; k++) R(bx, k % 2 ? '#3f9a46' : '#5cc85f', x + k * 0.8 + (r() - 0.5), y - r() * 2.4, 0.6, 1.4 + r() * 1.4);
     }
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 12; i++) boulder(bx, r() * W, 156 + r() * 20, 3 + r() * 3, {});
+    for (let i = 0; i < 30; i++) {
       const x = Math.floor(r() * W);
-      const col = ['#ff5a5a', '#ffe45c', '#ffffff', '#ff9ad2'][Math.floor(r() * 4)];
-      R(bx, '#2a8a3c', x, 130, 1, 4);
-      R(bx, col, x - 1, 128, 3, 1);
-      R(bx, col, x, 127, 1, 3);
-      R(bx, '#ffd93a', x, 128, 1, 1);
+      const col = ['#ff5a5a', '#ffe45c', '#ffffff', '#ff9ad2', '#b48cff'][Math.floor(r() * 5)];
+      R(bx, '#2a8a3c', x, 130, 0.8, 4);
+      R(bx, '#3fae4b', x + 0.8, 132, 1.2, 0.8);
+      R(bx, col, x - 1, 128, 2.8, 1);
+      R(bx, col, x - 0.1, 127, 1, 3);
+      R(bx, '#ffd93a', x - 0.1, 128, 1, 1);
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = r() * W;
+      if (Math.abs(x - 160) < 14 || Math.abs(x - 250) < 20) continue;
+      puffs(bx, [[x, 136, 4], [x + 4, 137, 3.4]], r);
     }
     for (let y = 134; y < 152; y += 0.5) {
       for (let x = 205; x < 296; x += 0.5) {
@@ -532,37 +835,31 @@
         if (d < 1 && (1 - d) * 0.6 > bay(Math.floor(x * K), Math.floor(y * K))) R(bx, 'rgba(8,24,30,0.32)', x, y, 0.5, 0.5);
       }
     }
-    for (let t = 0; t <= 1; t += 0.02) {
-      const y = 148 + (131 - 148) * t;
-      const half = 9 + (4 - 9) * t;
-      R(bx, '#9b7545', 160 - half, y, half * 2, 1.6);
-      R(bx, '#b88f58', 160 - half * 0.4, y, half * 0.8, 1.6);
-      R(bx, '#5cc85f', 160 - half - 1, y, 1, 1);
-      R(bx, '#5cc85f', 160 + half, y, 1, 1);
+    for (let t = 0; t <= 1; t += 0.01) {
+      const y = 147 + (131 - 147) * t;
+      const half = 8.5 - 5 * t;
+      for (let x = 160 - half; x < 160 + half; x += 0.5) {
+        const e = Math.abs(x - 160) / half;
+        const c = e > 0.88 ? '#6a8a3a' : e < 0.35 ? '#c09a62' : '#a8824e';
+        R(bx, c, x, y, 0.5, 0.5);
+      }
     }
     const tx = T.x - T.w / 2;
-    for (let y = 36; y < 150; y += 0.5) {
-      const flare = y > 134 ? (y - 134) * 0.35 : 0;
-      R(bx, '#7a4a22', tx - flare, y, T.w + flare * 2, 0.5);
-      R(bx, '#a06a36', tx - flare, y, 2, 0.5);
-      R(bx, '#563214', tx + T.w + flare - 3, y, 3, 0.5);
-    }
-    for (let i = 0; i < 130; i++) {
-      R(bx, r() < 0.6 ? '#563214' : '#a06a36', tx + 2 + r() * (T.w - 4), 38 + r() * 108, 0.8, 2 + r() * 3);
-    }
-    for (let i = 0; i < 7; i++) R(bx, '#3d8a3e', tx + r() * 3, 90 + i * 8 + r() * 4, 2, 3);
-    R(bx, '#3a210c', T.x - 1, 106, 3, 4);
-    R(bx, '#563214', T.x, 107, 2, 2);
-    for (const rx of [-9, 11]) {
-      for (let i = 0; i < 8; i++) R(bx, i < 4 ? '#7a4a22' : '#563214', T.x + rx + (rx < 0 ? -i * 0.6 : i * 0.6), 146 + i * 0.4, 3, 1.4);
-    }
-    ditherGrad(bx, 205, T.branchY, tx - 205 + 3, 6, ['#a06a36', '#7a4a22', '#563214']);
-    for (let x = 206; x < tx; x += 5 + Math.floor(r() * 4)) R(bx, '#3a210c', x, T.branchY + 1 + Math.floor(r() * 3), 1, 2);
-    R(bx, '#563214', 212, T.branchY - 3, 2, 3);
-    R(bx, '#563214', 224, T.branchY + 6, 2, 4);
-    foliage(bx, 203, 76, 6, [[0, 0], [-4, 6], [3, -5]], r);
-    foliage(bx, 225, 85, 4, [[0, 0]], r);
-    foliage(bx, T.x, 36, 15, [[-24, 8], [-10, -4], [8, -8], [24, 6], [-8, 14], [12, 14], [32, 14], [-28, 18]], r);
+    limb(bx, [[T.x, 152], [T.x - 1, 110], [T.x + 1, 70], [T.x, 44]], T.w + 2, T.w - 2, { moss: 0.22, seed: 3 });
+    for (const [ex, ey, w] of [[T.x - 14, 152, 5], [T.x + 15, 152, 5], [T.x - 7, 153, 3.5], [T.x + 8, 153, 3.5]]) limb(bx, [[T.x + (ex < T.x ? -2 : 2), 141], [T.x + (ex - T.x) * 0.45, 147], [ex, ey]], w, 1, { seed: ex });
+    limb(bx, [[T.x - 2, 60], [T.x - 12, 46], [T.x - 22, 36]], 4.2, 2, { seed: 11 });
+    limb(bx, [[T.x + 2, 56], [T.x + 12, 42], [T.x + 24, 34]], 4.2, 2, { seed: 12 });
+    limb(bx, [[T.x, 48], [T.x + 2, 32], [T.x - 2, 22]], 3.6, 1.6, { seed: 13 });
+    limb(bx, [[T.x + 3, 96], [T.x + 16, 92], [T.x + 30, 86]], 3.6, 1.4, { seed: 14 });
+    puffs(bx, [[212, 34, 12], [230, 20, 14], [252, 14, 14], [274, 22, 13], [292, 36, 11], [206, 50, 9], [226, 40, 13], [248, 34, 13], [270, 40, 13], [288, 52, 9], [222, 58, 9], [244, 56, 11], [264, 58, 10]], r);
+    limb(bx, [[tx + 2, T.branchY + 3], [228, T.branchY + 2.4], [204, T.branchY + 3]], 6, 3, { seed: 15, moss: 0.15 });
+    limb(bx, [[224, T.branchY + 2], [216, T.branchY - 4], [211, T.branchY - 9]], 1.8, 0.8, { seed: 16 });
+    R(bx, '#2a1c10', T.x - 1, 106, 3, 4);
+    R(bx, '#432c1a', T.x, 107, 2, 2);
+    vine(bx, 236, T.branchY + 4, 222, T.branchY + 4, 4, r);
+    vine(bx, 220, T.branchY + 4, 208, T.branchY + 4, 3, r);
+    puffs(bx, [[203, 77, 6], [198, 82, 4.5], [208, 70, 4], [279, 84, 6], [286, 81, 4.5]], r);
+    puffs(bx, [[226, 58, 7], [262, 60, 7], [244, 62, 6]], r);
   })();
 
   (function () {
@@ -601,22 +898,32 @@
   const cloudCol = () => 'rgb(' + L.tint.map((v) => Math.round(lerp(v, 255, 0.3))).join(',') + ')';
 
   const clouds = [
-    { x: 30, y: 18, w: 34, s: 3 }, { x: 150, y: 36, w: 42, s: 2 }, { x: 250, y: 12, w: 28, s: 4 }, { x: 100, y: 58, w: 24, s: 1.5 },
+    { x: 30, y: 14, w: 40, h: 13, s: 3, sp: cloudSprite(5, 40, 13) },
+    { x: 150, y: 32, w: 46, h: 14, s: 2, sp: cloudSprite(9, 46, 14) },
+    { x: 250, y: 10, w: 30, h: 11, s: 4, sp: cloudSprite(13, 30, 11) },
+    { x: 100, y: 54, w: 26, h: 9, s: 1.5, sp: cloudSprite(17, 26, 9) },
   ];
+  const [cloudC, cdx] = mk(SW, 80 * K);
   function drawClouds(ctx) {
-    const c0 = cloudCol();
-    const c1 = 'rgba(' + L.tint.map((v) => Math.round(v * 0.82)).join(',') + ',1)';
+    cdx.clearRect(0, 0, SW, cloudC.height);
+    const put = () => {
+      for (const c of clouds) cdx.drawImage(c.sp.c, Math.round(c.x * K), Math.round(c.y * K));
+    };
     for (const c of clouds) {
       c.x += c.s * G.dt;
       if (c.x > W + 10) c.x = -c.w - 4;
-      const x = c.x;
-      const y = c.y;
-      R(ctx, c0, x + 6, y, c.w - 14, 3);
-      R(ctx, c0, x + 2, y + 3, c.w - 4, 4);
-      R(ctx, c0, x + 10, y - 2, 10, 3);
-      R(ctx, c1, x + 1, y + 7, c.w - 2, 2);
-      R(ctx, c1, x + 5, y + 9, c.w - 10, 1);
     }
+    put();
+    const t = L.tint;
+    if (t[0] < 253 || t[1] < 253 || t[2] < 253) {
+      cdx.globalCompositeOperation = 'multiply';
+      cdx.fillStyle = cloudCol();
+      cdx.fillRect(0, 0, SW, cloudC.height);
+      cdx.globalCompositeOperation = 'destination-in';
+      put();
+      cdx.globalCompositeOperation = 'source-over';
+    }
+    ctx.drawImage(cloudC, 0, 0);
   }
 
   const birds = [{ x: 40, y: 30, v: 18, p: 0 }, { x: 220, y: 22, v: 14, p: 2 }];
@@ -785,22 +1092,29 @@
 
   function drawWater(ctx, offD) {
     const t = G.time;
-    for (let xx = 0; xx < 8; xx++) {
-      for (let yy = 84; yy < 124; yy += 0.7) {
-        const v = Math.sin(yy * 0.55 - t * 16 + xx * 1.9) + Math.sin(yy * 0.23 - t * 9 + xx);
-        const c = v > 1.1 ? '#ffffff' : v > 0.2 ? '#cfeefa' : v > -0.8 ? '#8fd0ea' : '#6bb8de';
-        R(ctx, c, WFX - 4 + xx + offD, yy, 1, 0.7);
+    for (let yy = WF_TOP; yy < 123; yy += 0.6) {
+      const u = (yy - WF_TOP) / (123 - WF_TOP);
+      const hw = 4 + u * 2.5;
+      for (let xx = -hw; xx < hw; xx += 0.7) {
+        const v = Math.sin(yy * 0.5 - t * 15 + xx * 2.1) + Math.sin(yy * 0.2 - t * 9 + xx * 0.8);
+        const e = Math.abs(xx) / hw;
+        let c = v > 1.0 ? '#ffffff' : v > 0.1 ? '#e2f6fb' : v > -0.9 ? '#a8dcec' : '#78c2de';
+        if (e > 0.82 && v < 0.6) c = '#8ab8c8';
+        R(ctx, c, WFX + xx + offD, yy, 0.7, 0.6);
       }
     }
-    for (let i = 0; i < 12; i++) {
+    R(ctx, '#ffffff', WFX - 4.5 + offD, WF_TOP - 0.8, 9, 1.2);
+    for (let i = 0; i < 16; i++) {
       const s = Math.sin(t * 7 + i * 2.1);
-      R(ctx, s > 0 ? '#ffffff' : '#d8f3fb', WFX - 7 + i * 1.2 + offD, 121 + Math.sin(t * 5 + i) * 2, 1.5, 1.2);
+      R(ctx, s > 0 ? '#ffffff' : '#d8f3fb', WFX - 10 + i * 1.3 + offD, 121.5 + Math.sin(t * 5 + i) * 1.4, 1.6, 1.2);
     }
-    ctx.globalAlpha = 0.5;
-    for (let i = 0; i < 6; i++) R(ctx, '#ffffff', WFX - 6 + ((t * 3 + i * 3) % 14) + offD, 118 - ((t * 9 + i * 5) % 10), 1, 1);
+    for (let i = 0; i < 10; i++) {
+      const u = (t * 0.5 + i * 0.137) % 1;
+      ctx.globalAlpha = (1 - u) * 0.55;
+      disc(ctx, WFX - 9 + ((i * 29) % 18) + Math.sin(t + i) * 2 + offD, 121 - u * 12, 1 + u * 2, '#ffffff');
+    }
     ctx.globalAlpha = 1;
   }
-
   function drawSparkles(ctx, offD) {
     const n = Math.floor(G.time * 6);
     for (let i = 0; i < 9; i++) {
@@ -932,6 +1246,7 @@
     drawMist(wx, S.mist ? S.mist[1] : 118, -3, 0.28, off(0.09));
     for (const fn of G.hooks.back) fn(wx);
     wx.drawImage(S.scene, 0, 0);
+    if (S.drawWater) S.drawWater(wx, offD(k.far));
     for (const fn of G.hooks.ground) fn(wx);
     if (S.drawNear) S.drawNear(wx);
     G.drawMonkey(wx);

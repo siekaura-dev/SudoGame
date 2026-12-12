@@ -1,288 +1,190 @@
 (function () {
   const G = window.Game;
-  const { K, SW, SH, LW, mk, R, rng, disc, foliage, frond, bay, rgb, ditherGrad } = G.gfx;
+  const { K, SW, SH, LW, mk, R, rng, disc, bay, rgb, vnoise, fbm, pick, paint, mountains, rockPixel, limb, vine, pine, boulder, puffs, CLIFF } = G.gfx;
   const W = G.W;
-  const H = G.H;
   const L = G.light;
-  const m = G.monkey;
 
-  const T = { x: 96, w: 12, climbX: 106, perchX: 116, hangX: 132, tipX: 146, branchY: 76, hangY: 81, facing: -1 };
-  const WFX = 214;
-  const WF_TOP = 54;
-  const WF_BOT = 108;
-  const shoreX = (y) => 166 + 12 * Math.sin(Math.PI * G.clamp((y - 133) / 47, 0, 1));
+  const T = { x: 64, w: 11, climbX: 74, perchX: 84, hangX: 120, tipX: 146, branchY: 80, hangY: 85, facing: -1 };
+  const WFX = 195;
+  const WF_TOP = 73;
+  const WF_BOT = 127;
+  const WATER_TOP = 127;
+
+  const SHORE = [[122, -4], [124, 20], [130, 38], [136, 60], [142, 94], [148, 118], [155, 132], [165, 144], [181, 154]];
+  function shoreBase(y) {
+    if (y <= SHORE[0][0]) return -10;
+    for (let i = 0; i < SHORE.length - 1; i++) {
+      const [y0, x0] = SHORE[i];
+      const [y1, x1] = SHORE[i + 1];
+      if (y <= y1) {
+        const u = (y - y0) / (y1 - y0);
+        return x0 + (x1 - x0) * u * u * (3 - 2 * u);
+      }
+    }
+    return SHORE[SHORE.length - 1][1];
+  }
+  const shoreX = (y) => {
+    const b = shoreBase(y);
+    if (b < 0) return b;
+    const wob = 2.2 * Math.sin(y * 0.55) + 1.4 * Math.sin(y * 1.37 + 1.3) + 3 * Math.exp(-Math.pow((y - 160) / 4, 2)) - 2.4 * Math.exp(-Math.pow((y - 140) / 3, 2));
+    return b + wob * Math.min(1, (y - 122) / 6);
+  };
+  const waterTop = (x) => WATER_TOP + 0.6 * Math.sin(x * 0.31) + 0.5 * Math.sin(x * 0.93 + 1);
+  G.lakeShoreX = shoreX;
 
   const [mtnC, mtx] = mk(LW * K, SH);
   const [farC, fcx] = mk(LW * K, SH);
-  const [midC, mdx] = mk(LW * K, SH);
+  const [midC] = mk(LW * K, SH);
   const [sceneC, bx] = mk(SW, SH);
   const [foreC, fx] = mk(LW * K, SH);
 
-  const WATER = ['#9bdaee', '#66bde2', '#3f9fd2', '#3189bf', '#2873ab', '#1f5c92'].map(rgb);
-  function waterPixel(yd, sx, sy) {
-    const t = G.clamp((yd - 104) / 76, 0, 1) * (WATER.length - 1);
-    const i = Math.min(WATER.length - 2, Math.floor(t));
-    return t - i > bay(sx, sy) ? WATER[i + 1] : WATER[i];
-  }
-  function waterImage(ctx, dx0, dy0, dw, dh, skip) {
-    const x0 = Math.round(dx0 * K);
-    const y0 = Math.round(dy0 * K);
-    const w = Math.round(dw * K);
-    const h = Math.round(dh * K);
-    const img = ctx.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      const yd = (y0 + y) / K;
-      for (let x = 0; x < w; x++) {
-        if (skip && skip((x0 + x) / K, yd)) continue;
-        const c = waterPixel(yd, x0 + x, y0 + y);
-        const k = (y * w + x) * 4;
-        img.data[k] = c[0];
-        img.data[k + 1] = c[1];
-        img.data[k + 2] = c[2];
-        img.data[k + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, x0, y0);
-  }
-  function pine(ctx, cx, baseY, h, w, pal) {
-    pal = pal || ['#173f2e', '#245c40', '#3a8a58', '#6cb87a'];
-    R(ctx, '#4a3322', cx - 1, baseY - 3, 2, 4);
-    for (let r = 0; r < h; r += 0.7) {
-      const tier = (r % 5) / 5;
-      const hw = Math.max(0.6, (w / 2) * (r / h) * (0.6 + 0.4 * tier));
-      const y = baseY - 3 - (h - r);
-      R(ctx, pal[1], cx - hw, y, hw * 2, 0.8);
-      R(ctx, pal[2], cx - hw, y, hw * 0.9, 0.8);
-      R(ctx, pal[0], cx + hw * 0.5, y, hw * 0.5, 0.8);
-      if (tier < 0.12) R(ctx, pal[3], cx - hw, y, hw * 0.6, 0.8);
-    }
-  }
-  function birch(ctx, cx, topY, baseY, r) {
-    R(ctx, '#ece9de', cx - 1.5, topY, 3, baseY - topY);
-    R(ctx, '#b9b5a6', cx + 0.5, topY, 1, baseY - topY);
-    for (let y = topY + 4; y < baseY; y += 5) R(ctx, '#2b2b2b', cx - 1.5 + (y % 2), y, 1.5 + (y % 3), 0.8);
-    foliage(ctx, cx, topY, 10, [[-7, 5], [0, -4], [8, 5], [0, 7]], r, ['#2a7a3a', '#4aa04a', '#79c45c', '#aadf7a', '#d8f4a0']);
-  }
+  const WATER = ['#1c5c5c', '#226c6a', '#2a7e78', '#36948a', '#48aa9c', '#62bfae'].map(rgb);
+  const GRASS = ['#3f7a2c', '#4f8f34', '#62a63c', '#7cbc48', '#9ccf5a', '#c4e07a'].map(rgb);
+  const LEAF = ['#1f4a1c', '#2e6626', '#3f8230', '#5c9e3a', '#86bc4e'];
 
-  (function buildMountains() {
-    const r1 = (x) => 36 + 30 * Math.abs(Math.sin(x * 0.017 + 0.3)) + 10 * Math.sin(x * 0.05 + 1) + 5 * Math.sin(x * 0.13);
-    let prev = r1(0);
-    for (let x = 0; x < LW; x += 0.5) {
-      const top = r1(x);
-      for (let y = Math.floor(top); y < 112; y += 0.5) {
-        const t = (y - 40) / 72;
-        const hazy = t > bay(Math.floor(x * K), Math.floor(y * K)) * 1.3;
-        let c = hazy ? '#8fa8cc' : '#6b84ae';
-        if (top < prev) c = hazy ? '#a9c0de' : '#8aa4cc';
-        else if (y - top < 5) c = '#566d98';
-        const snow = Math.max(0, (50 - top) * 0.55 + Math.sin(x * 0.45) * 1.2);
-        if (y - top < snow) c = top < prev ? '#ffffff' : '#dce8f8';
-        R(mtx, c, x, y, 0.5, 0.5);
-      }
-      prev = top;
-    }
-    const r2 = (x) => 78 + 18 * Math.abs(Math.sin(x * 0.027 + 2)) + 6 * Math.sin(x * 0.09) + 2 * Math.sin(x * 0.31);
-    for (let x = 0; x < LW; x += 0.5) {
-      const top = r2(x);
-      for (let y = Math.floor(top); y < 112; y += 0.5) {
-        const t = (y - top) / (112 - top);
-        let c = t > bay(Math.floor(x * K), Math.floor(y * K)) * 1.1 ? '#2f6a5e' : '#437e6c';
-        if (y - top < 1.5) c = '#5d9a82';
-        R(mtx, c, x, y, 0.5, 0.5);
-      }
-    }
-  })();
+  mountains(mtx, [[92, 38, 50, 0.4], [134, 24, 52, 0.46], [168, 34, 40, 0.42], [206, 14, 62, 0.46], [248, 28, 46, 0.44], [282, 40, 40, 0.4], [334, 30, 56, 0.42]], 100, { hazeStart: 72 });
+
+  const leftTop = (x) => (x < 186 ? Math.min(58 + (x - 120) * 0.06, 20 + Math.max(0, x - 46) * 0.95) + 2.5 * Math.sin(x * 0.19) + 1.5 * Math.sin(x * 0.61) : 999);
+  const rightTop = (x) => (x > 204 ? Math.max(12, Math.min(64 - (x - 204) * 0.05, 64 - (x - 262) * 0.85)) + 2.5 * Math.sin(x * 0.17) + 1.5 * Math.sin(x * 0.55) : 999);
+  const notch = (x) => (Math.abs(x - WFX) <= 10 ? WF_TOP - 1 + Math.pow(Math.abs(x - WFX) / 10, 2) * -6 : 999);
+  const cliffTop = (x) => Math.min(leftTop(x), rightTop(x), notch(x));
 
   (function buildFar() {
     const r = rng(41);
-    for (let x = 0; x < LW; x += 0.5) {
-      const top = 98 + 5 * Math.sin(x * 0.08) + 3 * Math.sin(x * 0.21 + 2);
-      for (let y = Math.floor(top); y < 106; y += 0.5) {
-        const c = y - top < 1.5 ? '#3f8a62' : '#245c46';
-        R(fcx, c, x, y, 0.5, 0.5);
-      }
+    paint(fcx, 0, 6, LW, 124, (x, y, sx, sy) => {
+      const top = cliffTop(x);
+      if (y < top) return null;
+      const dg = Math.abs(x - WFX);
+      if (dg < 7.5 && y > WF_TOP) return pick(CLIFF, 0.08 + (fbm(x / 3, y / 3) - 0.5) * 0.3, sx, sy);
+      let shade = -Math.max(0, (y - 110) / 36);
+      if (dg < 16) shade -= (16 - dg) / 40;
+      if (y - top < 1.2) return CLIFF[5];
+      return rockPixel(x, y, sx, sy, { cw: 24, ch: 8, moss: 0.34, shade });
+    });
+    for (let x = 2; x < LW; x += 2.6 + r() * 3.4) {
+      if (Math.abs(x - WFX) < 13) continue;
+      const ty = cliffTop(x);
+      if (ty > 200) continue;
+      const big = r();
+      if (big < 0.75) pine(fcx, x, ty + 1.8, 7 + r() * 9, 4 + r() * 2.5);
+      else puffs(fcx, [[x, ty - 0.5, 2.5 + r() * 1.5]], r, LEAF);
     }
-    for (let x = 4; x < LW; x += 5 + r() * 4) {
-      if (Math.abs(x - WFX) < 24) continue;
-      pine(fcx, x, 106, 9 + r() * 8, 7 + r() * 3, ['#122f23', '#1c4a36', '#2f7a50', '#5cae74']);
+    for (let i = 0; i < 22; i++) {
+      const x = r() * LW;
+      if (Math.abs(x - WFX) < 16) continue;
+      const ty = cliffTop(x);
+      const y = ty + 8 + r() * (118 - ty - 8);
+      if (y > 120) continue;
+      puffs(fcx, [[x, y, 1.8 + r() * 1.6], [x + 2.5, y + 0.6, 1.5 + r() * 1.2]], r, LEAF);
     }
-    waterImage(fcx, 0, 104, LW, 44, null);
-    for (let y = 106; y < 114; y += 0.5) {
-      for (let x = 0; x < LW; x += 0.5) {
-        const dens = (1 - (y - 106) / 8) * 0.55;
-        if (dens > bay(Math.floor(x * K), Math.floor(y * K)) && r() < 0.9) R(fcx, '#1b4a3a', x + Math.sin(y * 1.7 + x * 0.1) * 0.6, y, 0.5, 0.5);
-      }
+    for (let i = 0; i < 14; i++) {
+      const x = r() * LW;
+      if (Math.abs(x - WFX) < 12) continue;
+      const ty = cliffTop(x);
+      R(fcx, '#3f7a2e', x, ty + 3 + r() * 20, 0.7, 5 + r() * 10);
     }
-    R(fcx, '#c9e8f2', 0, 104, LW, 0.8);
-    const cx0 = WFX - 28;
-    const cx1 = WFX + 28;
-    for (let x = cx0; x <= cx1; x += 0.5) {
-      const edge = Math.abs(x - WFX) / 28;
-      const top = WF_TOP - 6 + edge * edge * 26 + 3 * Math.sin(x * 0.7);
-      for (let y = Math.floor(top); y < 110; y += 0.5) {
-        const v = (x - cx0) / 56 + (y - top) / 120 + (r() - 0.5) * 0.12;
-        let c = v < 0.25 ? '#a6b4c2' : v < 0.5 ? '#818f9e' : v < 0.75 ? '#627080' : '#465362';
-        if (Math.floor(y * 2) % 11 === 0 && r() < 0.5) c = '#39455a';
-        if (r() < 0.025) c = '#2d3846';
-        R(fcx, c, x, y, 0.5, 0.5);
-      }
-    }
-    for (let i = 0; i < 26; i++) R(fcx, '#4f9a52', WFX - 26 + r() * 52, 70 + r() * 36, 2 + r() * 3, 1);
-    foliage(fcx, WFX - 20, WF_TOP - 4, 6, [[0, 0], [-6, 3], [5, 2]], r);
-    foliage(fcx, WFX + 22, WF_TOP + 2, 6, [[0, 0], [5, 3], [-5, 2]], r);
-    for (const bxp of [-18, -10, 12, 20]) pine(fcx, WFX + bxp, WF_TOP - 4 + Math.abs(bxp) * 0.35, 12, 8, ['#122f23', '#1c4a36', '#2f7a50', '#5cae74']);
-  })();
-
-  (function buildMid() {
-    const r = rng(53);
-    for (const [px, h, w] of [[14, 56, 22], [44, 44, 18], [98, 50, 20], [292, 52, 22], [326, 42, 18]]) pine(mdx, px, 140, h, w);
-    for (const bxp of [310, 352]) birch(mdx, bxp, 60 + r() * 8, 140, r);
-    R(mdx, '#6a5a3a', 238, 124, 38, 4);
-    for (let i = 0; i < 38; i++) R(mdx, i % 3 ? '#8a7a52' : '#a69668', 238 + i, 122 + Math.sin(i * 0.4) * 1.2, 1, 3);
-    R(mdx, '#3f8a52', 242, 119, 30, 4);
-    pine(mdx, 256, 124, 20, 10);
-    pine(mdx, 266, 124, 14, 8);
-    foliage(mdx, 245, 126, 5, [[0, 0], [14, 1]], r);
-    for (let x = 160; x < 230; x += 6 + r() * 6) {
-      for (let k = 0; k < 3; k++) {
-        R(mdx, '#6a8a3a', x + k * 1.6, 132 - 8 - k * 2, 1, 8 + k * 2);
-        R(mdx, '#7a4a2a', x + k * 1.6, 132 - 12 - k * 2, 1.4, 3);
-      }
-    }
+    for (const [x, y, rw] of [[176, 125, 6], [184, 126, 4], [210, 125.5, 7], [222, 126, 5], [168, 126, 4], [234, 125, 5]]) boulder(fcx, x, y, rw, { wet: true, moss: 0.2 });
   })();
 
   (function buildScene() {
     const r = rng(67);
-    ditherGrad(bx, 0, 133, W, 14, ['#4fb050', '#3a9644', '#2f7a3c']);
-    R(bx, '#8fe070', 0, 133, W, 1);
-    for (let x = 0; x < W; x += 0.7) {
-      const h = 1 + Math.floor(r() * 4);
-      R(bx, r() < 0.5 ? '#8fe070' : '#6ccc60', x, 133 - h, 0.7, h);
+    const SAND = rgb('#cbbf98');
+    const WETS = rgb('#7c7458');
+    const FOAM = rgb('#e8f8f0');
+    const slopeTop = (x) => 122 - Math.max(0, x - 236) * 0.3 + 1.6 * Math.sin(x * 0.4) + 1.2 * Math.sin(x * 1.3);
+    paint(bx, 0, 96, W, 84, (x, y, sx, sy) => {
+      const e = shoreX(y);
+      const wt = waterTop(x);
+      if (x > 236 && y >= slopeTop(x) && y < wt + 1.2) {
+        const n = fbm(x / 4, y / 3);
+        return pick(GRASS, 0.25 + n * 0.6 - (y - slopeTop(x)) / 30, sx, sy);
+      }
+      if (y < wt) return null;
+      const dist = x - e;
+      if (dist >= 0 || y < SHORE[0][0]) {
+        const yy = y - wt;
+        let t = yy < 7 ? 0.15 + yy * 0.04 : 0.95 - (y - WATER_TOP - 7) / 70;
+        if (Math.abs(x - WFX) < 22 && yy < 30) t += (1 - Math.abs(x - WFX) / 22) * (1 - yy / 30) * 0.5;
+        t += (vnoise(x / 9, y / 1.3) - 0.5) * 0.25;
+        let c = pick(WATER, t, sx, sy);
+        if (y >= SHORE[0][0] && dist < 8) {
+          if ((1 - dist / 8) * 0.9 > bay(sx, sy)) c = pick(WATER, 0.98, sx, sy);
+          if (dist < 1.4) c = FOAM;
+        }
+        return c;
+      }
+      if (dist > -1.6) return SAND;
+      if (dist > -2.8) return WETS;
+      if (dist > -4.4 && vnoise(x / 1.2, y / 1.2) > 0.45) return pick(CLIFF, 0.45 + vnoise(x, y) * 0.4, sx, sy);
+      const n = fbm(x / 6, y / 4);
+      if (n > 0.71 && y > 136) return pick(['#6a5032', '#82623c', '#9a7848'], (n - 0.71) * 6, sx, sy);
+      return pick(GRASS, 0.82 - (y - 124) / 70 + (n - 0.5) * 0.8, sx, sy);
+    });
+
+    for (let i = 0; i < 520; i++) {
+      const y = 124 + r() * 56;
+      const x = r() * (shoreX(y) - 4);
+      const tall = r() * 2.6;
+      R(bx, r() < 0.45 ? '#d4eb8a' : r() < 0.5 ? '#3f7a2c' : '#9ccf5a', x, y - tall, 0.6, 0.8 + tall);
     }
-    ditherGrad(bx, 0, 146, W, 34, ['#c9b88a', '#b5a276', '#9c8962', '#85734f']);
-    R(bx, '#e0d2a6', 0, 146, W, 1);
-    for (let i = 0; i < 380; i++) R(bx, r() < 0.5 ? '#6c5c3c' : '#e8dcb2', r() * W, 148 + r() * 32, 1 + r() * 1.5, 0.7);
     for (let i = 0; i < 26; i++) {
-      const x = r() * 150;
-      const y = 150 + r() * 26;
-      const c = ['#9a9a9a', '#b4b0a6', '#8a8680'][i % 3];
-      R(bx, '#4a463c', x, y + 1.4, 3, 1);
-      R(bx, c, x, y, 3, 1.6);
-      R(bx, '#d8d4c8', x, y, 1.5, 0.8);
+      const y = 132 + r() * 44;
+      const x = r() * (shoreX(y) - 12);
+      const col = ['#ffffff', '#ffe45c', '#ffb0d8', '#c0a0ff'][Math.floor(r() * 4)];
+      R(bx, col, x, y, 1.2, 1);
     }
-    for (const [rx, ry, rw] of [[146, 138, 14], [52, 152, 12], [24, 166, 16]]) {
-      R(bx, '#4a4a52', rx, ry + rw * 0.45, rw, rw * 0.3);
-      disc(bx, rx + rw / 2, ry + rw * 0.35, rw * 0.5, '#6e6e78');
-      disc(bx, rx + rw / 2 - 1, ry + rw * 0.28, rw * 0.35, '#9a9aa6');
-      disc(bx, rx + rw / 2 - 2, ry + rw * 0.2, rw * 0.15, '#c8c8d2');
+    for (let i = 0; i < 10; i++) {
+      const y = 140 + r() * 36;
+      const x = r() * (shoreX(y) - 18);
+      boulder(bx, x, y, 1.6 + r() * 1.6, {});
     }
-    for (let i = 0; i < 22; i++) {
-      const x = Math.floor(r() * 150);
-      const col = ['#ffffff', '#ffd93a', '#ff9ad2', '#9ad0ff'][Math.floor(r() * 4)];
-      R(bx, '#2a8a3c', x, 131, 1, 3);
-      R(bx, col, x - 1, 129, 3, 1);
-      R(bx, col, x, 128, 1, 3);
-    }
+    for (const [x, y, rw, m] of [[248, 121, 7, 0.4], [262, 118, 9, 0.4], [280, 114, 8, 0.5], [298, 110, 10, 0.4], [314, 106, 8, 0.4], [272, 124, 6, 0.2], [292, 122, 7, 0.3], [308, 120, 6, 0.3], [242, 125, 5, 0.2]]) boulder(bx, x, y, rw, { moss: m, wet: y > 120 });
+    for (const [yy, rw] of [[131, 5], [146, 4], [158, 5], [171, 6]]) boulder(bx, shoreX(yy) - 1, yy, rw, { wet: true, moss: 0.25 });
+    boulder(bx, 9, 128, 13, { moss: 0.35 });
+    boulder(bx, 22, 126, 7, { moss: 0.2 });
 
-    const sxp = (y) => shoreX(y);
-    const x0 = Math.round(150 * K);
-    const y0 = Math.round(131 * K);
-    const w = SW - x0;
-    const h = SH - y0;
-    const img = bx.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      const yd = (y0 + y) / K;
-      const edge = sxp(Math.max(133, yd));
-      for (let x = 0; x < w; x++) {
-        const xd = (x0 + x) / K;
-        let c = null;
-        if (xd >= edge + 1.4 && yd >= 133) c = waterPixel(yd, x0 + x, y0 + y);
-        else if (xd >= edge - 1.2 && xd < edge + 1.4 && yd >= 133) c = xd < edge + 0.2 ? [244, 238, 210] : [226, 208, 160];
-        if (!c) continue;
-        const k = (y * w + x) * 4;
-        img.data[k] = c[0];
-        img.data[k + 1] = c[1];
-        img.data[k + 2] = c[2];
-        img.data[k + 3] = 255;
-      }
-    }
-    const tmp = mk(w, h);
-    tmp[1].putImageData(img, 0, 0);
-    bx.drawImage(tmp[0], x0, y0);
-    for (let i = 0; i < 40; i++) {
-      const yy = 138 + r() * 40;
-      const xx = shoreX(yy) + 4 + r() * (W - shoreX(yy) - 8);
-      R(bx, r() < 0.5 ? '#bfe6f6' : '#1f5c92', xx, yy, 3 + r() * 5, 0.8);
-    }
-    for (const [lx, ly] of [[232, 160], [276, 168], [250, 174], [296, 152]]) {
-      disc(bx, lx, ly, 3, '#2f8a3a');
-      disc(bx, lx - 0.5, ly - 0.5, 2, '#4cb04c');
-      R(bx, '#1f5c92', lx, ly, 3, 0.8);
-      if (lx % 2 === 0) {
-        R(bx, '#ff9ad2', lx - 1, ly - 2, 2, 1.4);
-        R(bx, '#ffd93a', lx - 0.5, ly - 1.4, 1, 1);
-      }
-    }
-    for (let t = 0; t <= 1; t += 0.02) {
-      const y = 148 + (131 - 148) * t;
-      const half = 9 + (4 - 9) * t;
-      R(bx, '#a58a56', 40 - half, y, half * 2, 1.6);
-      R(bx, '#c8b07a', 40 - half * 0.4, y, half * 0.8, 1.6);
-      R(bx, '#6ccc60', 40 - half - 1, y, 1, 1);
-      R(bx, '#6ccc60', 40 + half, y, 1, 1);
-    }
-
-    for (let y = 132; y < 152; y += 0.5) {
-      for (let x = 58; x < 136; x += 0.5) {
-        const d = Math.abs(x - 96) / 40 + Math.abs(y - 142) / 11;
-        if (d < 1 && (1 - d) * 0.55 > bay(Math.floor(x * K), Math.floor(y * K))) R(bx, 'rgba(8,24,30,0.28)', x, y, 0.5, 0.5);
+    for (let y = 136; y < 152; y += 0.5) {
+      for (let x = 20; x < 120; x += 0.5) {
+        if (x > shoreX(y) - 2) continue;
+        const d = Math.abs(x - 70) / 50 + Math.abs(y - 145) / 7;
+        if (d < 1 && (1 - d) * 0.6 > bay(Math.floor(x * K), Math.floor(y * K))) R(bx, 'rgba(20,40,20,0.3)', x, y, 0.5, 0.5);
       }
     }
 
-    const tx = T.x - T.w / 2;
-    for (let y = 40; y < 150; y += 0.5) {
-      const lean = Math.sin((150 - y) * 0.035) * 2.5;
-      const flare = y > 132 ? (y - 132) * 0.4 : 0;
-      const wdt = T.w - (y < 76 ? (76 - y) * 0.06 : 0);
-      R(bx, '#6a5238', tx + lean - flare, y, wdt + flare * 2, 0.5);
-      R(bx, '#8f7250', tx + lean - flare, y, 2.5, 0.5);
-      R(bx, '#46341f', tx + lean + wdt + flare - 3, y, 3, 0.5);
-    }
-    for (let i = 0; i < 150; i++) {
-      const y = 42 + r() * 106;
-      const lean = Math.sin((150 - y) * 0.035) * 2.5;
-      R(bx, r() < 0.6 ? '#46341f' : '#a08560', tx + lean + 2 + r() * (T.w - 4), y, 0.8, 2 + r() * 3);
-    }
-    for (let i = 0; i < 9; i++) R(bx, '#5c9a4a', tx + 8 + r() * 3, 86 + i * 6 + r() * 3, 2, 3);
-    disc(bx, 94, 112, 3, '#2e2216');
-    disc(bx, 94, 112, 2, '#46341f');
-    for (const rx of [-12, 14]) for (let i = 0; i < 9; i++) R(bx, i < 4 ? '#6a5238' : '#46341f', T.x + rx + (rx < 0 ? -i * 0.6 : i * 0.6), 146 + i * 0.35, 3, 1.4);
-    ditherGrad(bx, 102, T.branchY, 48, 6, ['#8f7250', '#6a5238', '#46341f']);
-    for (let x = 104; x < 148; x += 5 + Math.floor(r() * 4)) R(bx, '#2e2216', x, T.branchY + 1 + Math.floor(r() * 3), 1, 2);
-    R(bx, '#6a5238', 128, T.branchY - 3, 2, 3);
-    R(bx, '#46341f', 144, T.branchY + 4, 6, 2);
-    const WP = ['#1a5a2e', '#2e8a3e', '#5aae4a', '#8ccc5c', '#c4e88a'];
-    foliage(bx, 150, 78, 5, [[0, 0], [-3, 4]], r, WP);
-    foliage(bx, T.x + 4, 36, 15, [[-30, 10], [-16, -2], [-2, -8], [12, -4], [26, 6], [34, 14], [-4, 12], [14, 14], [-24, 20]], r, WP);
+    const canopy = [[22, 58, 12], [36, 44, 13], [56, 36, 14], [78, 40, 12], [94, 54, 10], [14, 76, 11], [30, 68, 13], [50, 58, 13], [72, 60, 12], [90, 72, 9], [20, 94, 10], [38, 88, 12], [58, 82, 11], [76, 86, 9], [34, 104, 8], [52, 100, 9]];
+    limb(bx, [[T.x - 2, 70], [T.x - 14, 56], [T.x - 28, 46]], 4.2, 1.8, { seed: 21 });
+    limb(bx, [[T.x - 2, 62], [T.x + 4, 48], [T.x + 16, 38]], 4.2, 1.8, { seed: 22 });
+    limb(bx, [[T.x - 4, 96], [T.x - 18, 90], [T.x - 34, 80]], 3.6, 1.4, { seed: 23 });
+    puffs(bx, canopy, r, LEAF);
+    limb(bx, [[T.x, 151], [T.x - 1, 120], [T.x - 3, 96], [T.x - 5, 66]], T.w + 2, T.w - 4, { moss: 0.24, seed: 7 });
+    for (const [ex, ey, w] of [[T.x - 13, 151, 5], [T.x + 14, 151, 5], [T.x - 6, 153, 3.5], [T.x + 7, 153, 3.2]]) limb(bx, [[T.x + (ex < T.x ? -2 : 2), 141], [T.x + (ex - T.x) * 0.45, 147], [ex, ey]], w, 1, { seed: ex + 50 });
+    limb(bx, [[T.x - 1, T.branchY + 3.6], [96, T.branchY + 2.6], [124, T.branchY + 2.2], [T.tipX + 3, T.branchY + 1.6]], 7, 3, { seed: 24, moss: 0.12 });
+    limb(bx, [[112, T.branchY + 2], [122, T.branchY - 6], [128, T.branchY - 13]], 2, 0.8, { seed: 25 });
+    limb(bx, [[T.x + 2, 124], [86, 126], [108, 129], [130, 127]], 4.6, 1.6, { seed: 26 });
+    vine(bx, 82, T.branchY + 4, 100, T.branchY + 4, 5, r);
+    vine(bx, 102, T.branchY + 3.6, 118, T.branchY + 3.6, 4, r);
+    vine(bx, 124, T.branchY + 3, 138, T.branchY + 3, 3.5, r);
+    vine(bx, 88, 127, 104, 129, 3, r);
+    puffs(bx, [[T.tipX + 3, T.branchY - 3, 7], [T.tipX - 4, T.branchY - 6, 5], [T.tipX + 8, T.branchY + 1, 4.5], [128, T.branchY - 15, 5], [131, 123, 7], [124, 120, 5], [137, 127, 4.5], [110, 124, 4]], r, LEAF);
+    R(bx, '#2a1c10', T.x - 4, 110, 3, 4);
+    R(bx, '#432c1a', T.x - 3, 111, 2, 2);
   })();
 
   (function buildFore() {
     const r = rng(77);
-    for (const [cx, cy, s] of [[8, 178, 1], [60, 184, 0.8]]) for (let i = 0; i < 4; i++) frond(fx, cx, cy, -1.2 + i * 0.7, 20 * s, '#14582f', '#3a9a45');
-    foliage(fx, 8, 180, 8, [[-4, 2], [5, -2]], r);
-    for (const cxp of [LW - 8, LW - 20, LW - 36, LW - 52]) {
-      const hh = 30 + ((cxp * 7) % 18);
-      for (let y = 0; y < hh; y += 0.7) R(fx, y % 3 ? '#4f7a2a' : '#6a9a3a', cxp + Math.sin(y * 0.1 + cxp) * 0.8, 182 - y, 1.4, 0.7);
-      R(fx, '#6a3a1a', cxp - 0.5, 182 - hh - 6, 2.6, 7);
-      R(fx, '#8a5a2a', cxp, 182 - hh - 6, 1, 7);
+    for (let x = -4; x < 140; x += 1.2) {
+      const h = 3 + r() * 10;
+      const lean = (r() - 0.5) * 3;
+      for (let k = 0; k < h; k += 0.6) R(fx, k > h - 2 ? '#d4eb8a' : r() < 0.5 ? '#6aa242' : '#4f8f34', x + lean * (k / h), 182 - k, 0.7, 0.6);
     }
+    boulder(fx, 162, 177, 16, { moss: 0.4 });
   })();
 
-  const fish = { active: false, t: 0, x: 0, next: 4 };
+  const fish = { active: false, t: 0, x: 0, y: 140, next: 4 };
   const rippleRings = [];
   function ring(c, cx, cy, rad, a) {
     c.globalAlpha = a;
-    c.fillStyle = '#e8f6fc';
+    c.fillStyle = '#e6f8f2';
     for (let k = 0; k < 24; k++) {
       const ang = (k / 24) * Math.PI * 2;
       c.fillRect(Math.round((cx + Math.cos(ang) * rad) * K), Math.round((cy + Math.sin(ang) * rad * 0.28) * K), 1, 1);
@@ -292,45 +194,102 @@
 
   function drawWaterfall(c, od) {
     const t = G.time;
-    const w = 14;
-    for (let xx = 0; xx < w; xx++) {
-      for (let yy = WF_TOP; yy < WF_BOT; yy += 0.7) {
-        const v = Math.sin(yy * 0.5 - t * 14 + xx * 1.7) + Math.sin(yy * 0.21 - t * 8 + xx * 0.9);
-        const col = v > 1.2 ? '#ffffff' : v > 0.3 ? '#d6f1fb' : v > -0.8 ? '#9bd8ee' : '#74c0e4';
-        R(c, col, WFX - w / 2 + xx + od, yy, 1, 0.7);
+    for (let yy = WF_TOP; yy < WF_BOT; yy += 0.6) {
+      const u = (yy - WF_TOP) / (WF_BOT - WF_TOP);
+      const hw = 6.5 + u * 5;
+      for (let xx = -hw; xx < hw; xx += 0.7) {
+        const v = Math.sin(yy * 0.45 - t * 15 + xx * 1.9) + Math.sin(yy * 0.19 - t * 9 + xx * 0.7);
+        const edge = Math.abs(xx) / hw;
+        let col = v > 1.0 ? '#ffffff' : v > 0.1 ? '#e6f6f4' : v > -0.9 ? '#a8dcd8' : '#6fbcb8';
+        if (edge > 0.85 && v < 0.5) col = '#5e9a98';
+        R(c, col, WFX + xx + od, yy, 0.7, 0.6);
       }
     }
-    R(c, '#ffffff', WFX - w / 2 - 1 + od, WF_TOP - 1, w + 2, 1.5);
-    for (let i = 0; i < 16; i++) {
-      const s = Math.sin(t * 6 + i * 2.3);
-      R(c, s > 0 ? '#ffffff' : '#e2f6fc', WFX - 12 + i * 1.6 + od, WF_BOT + Math.sin(t * 4 + i) * 1.6 - 1, 2.2, 1.6);
+    R(c, '#ffffff', WFX - 7 + od, WF_TOP - 1, 14, 1.2);
+    const rx = WFX + 1 + od;
+    disc(c, rx, 99, 3.6, '#46484c');
+    disc(c, rx - 0.6, 98.4, 2.6, '#6a6c70');
+    disc(c, rx - 1.2, 97.6, 1.2, '#8e9094');
+    for (let i = 0; i < 8; i++) {
+      const s = Math.sin(t * 9 + i * 1.7);
+      R(c, s > 0 ? '#ffffff' : '#d8f2ee', rx - 4 + i, 95.5 + Math.sin(t * 6 + i) * 0.6, 1, 1);
+      R(c, '#e6f6f4', rx - 3 + i * 0.8, 103 + ((t * 20 + i * 3) % 8), 0.8, 1.2);
     }
-    for (let i = 0; i < 10; i++) {
-      const u = ((t * 0.5 + i * 0.173) % 1);
-      c.globalAlpha = (1 - u) * 0.55;
-      R(c, '#ffffff', WFX - 10 + ((i * 29) % 20) + Math.sin(t + i) * 2 + od, WF_BOT - 2 - u * 22, 3, 2);
-    }
-    c.globalAlpha = 1;
   }
 
-  function drawFish(c, od) {
+  function drawWater(c, od) {
+    const t = G.time;
+    const wx = WFX + od;
+    for (let y = WATER_TOP; y < 162; y += 1.2) {
+      const u = (y - WATER_TOP) / 35;
+      c.globalAlpha = Math.max(0, 0.7 - u * 0.7);
+      for (let k = -1; k < 2; k++) {
+        const x = wx + k * 7 + Math.sin(t * 2 + y * 0.7 + k) * (2 + u * 5);
+        R(c, k === 0 ? '#ffffff' : '#bfeee4', x - 2, y, 4 + u * 4, 0.8);
+      }
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 28; i++) {
+      const s = Math.sin(t * 6 + i * 2.3);
+      R(c, s > 0 ? '#ffffff' : '#e2f6f2', wx - 17 + i * 1.25, WF_BOT - 1.2 + Math.sin(t * 4 + i) * 1.3, 2.4, 1.8);
+    }
+    for (let i = 0; i < 16; i++) {
+      const u = (t * 0.45 + i * 0.137) % 1;
+      c.globalAlpha = (1 - u) * 0.5;
+      disc(c, wx - 16 + ((i * 29) % 32) + Math.sin(t + i) * 3, WF_BOT - 2 - u * 18, 2 + u * 3, '#ffffff');
+    }
+    c.globalAlpha = 1;
+
+    for (let row = 0; row < 16; row++) {
+      const y = WATER_TOP + 3 + row * 3.2;
+      const e = shoreX(y) + 6;
+      for (let x = 6 + ((row * 17) % 23); x < W + 10; x += 22) {
+        const xx = x + Math.sin(t * 0.7 + row + x * 0.05) * 3;
+        if (xx < e || Math.abs(xx - wx) < 12) continue;
+        c.globalAlpha = 0.35 + 0.25 * Math.sin(t * 1.3 + x + row);
+        R(c, row < 3 ? '#62bfae' : '#bfe8dc', xx, y, 3 + (row % 4), 0.7);
+      }
+    }
+    c.globalAlpha = 1;
+    if (L.daylight > 0.3 && L.sun.y < 130) {
+      for (let y = WATER_TOP + 1; y < 178; y += 1.6) {
+        const x = L.sun.x + Math.sin(t * 3 + y * 0.8) * 2 - 3;
+        if (x < shoreX(y) + 4) continue;
+        c.globalAlpha = L.daylight * 0.4 * Math.max(0, 1 - (y - WATER_TOP) / 50);
+        R(c, '#fff8d0', x, y, 5 + Math.sin(y + t) * 2, 0.8);
+      }
+      c.globalAlpha = 1;
+    }
+
+    for (let y = SHORE[0][0] + 1; y < 181; y += 0.9) {
+      const e = shoreX(y);
+      const lap = Math.sin(t * 1.6 + y * 0.35);
+      if (Math.sin(y * 0.8 + t * 2.1) > -0.3) R(c, '#f4fff8', e + 0.8 + lap * 0.8, y, 1.4, 0.9);
+      if (Math.sin(y * 0.5 - t * 1.3) > 0.2) R(c, '#c8ece0', e + 3.2 + lap * 0.8, y, 1.4, 0.9);
+    }
+    for (let x = 0; x < W; x += 1.2) {
+      if (Math.abs(x - wx) < 16 || x < shoreX(124)) continue;
+      if (Math.sin(x * 0.6 + t * 1.8) > 0.3) R(c, '#e6f8f2', x, waterTop(x) + 0.3, 1.2, 0.7);
+    }
+
     fish.next -= G.dt;
     if (!fish.active && fish.next <= 0) {
       fish.active = true;
       fish.t = 0;
-      fish.x = 120 + Math.random() * 190;
+      fish.y = 138 + Math.random() * 30;
+      fish.x = shoreX(fish.y) + 22 + Math.random() * Math.max(10, W - shoreX(fish.y) - 50);
       fish.next = 5 + Math.random() * 5;
-      rippleRings.push({ x: fish.x, y: 122, t: 0 });
+      rippleRings.push({ x: fish.x, y: fish.y, t: 0 });
     }
     if (fish.active) {
       fish.t += G.dt;
       const u = fish.t / 0.8;
       if (u >= 1) {
         fish.active = false;
-        rippleRings.push({ x: fish.x + 14, y: 122, t: 0 });
+        rippleRings.push({ x: fish.x + 14, y: fish.y, t: 0 });
       } else {
-        const x = fish.x + u * 14 + od;
-        const y = 122 - Math.sin(u * Math.PI) * 15;
+        const x = fish.x + u * 14;
+        const y = fish.y - Math.sin(u * Math.PI) * 15;
         R(c, '#cfd8e0', x, y, 4, 1.6);
         R(c, '#ff9a3c', x + (u < 0.5 ? -1.5 : 4), y - 0.3, 1.6, 2.2);
         R(c, '#ffffff', x + 1, y, 1, 0.8);
@@ -343,56 +302,20 @@
         rippleRings.splice(i, 1);
         continue;
       }
-      ring(c, rg.x + od, rg.y, 2 + rg.t * 9, 1 - rg.t / 1.1);
+      ring(c, rg.x, rg.y, 2 + rg.t * 9, 1 - rg.t / 1.1);
     }
   }
 
-  function drawShimmer(c, od) {
-    const t = G.time;
-    for (let row = 0; row < 12; row++) {
-      const y = 107 + row * 3.4;
-      for (let x = 8 + ((row * 17) % 23); x < LW; x += 27) {
-        const xx = x + Math.sin(t * 0.7 + row + x * 0.05) * 3;
-        c.globalAlpha = 0.45 + 0.3 * Math.sin(t * 1.3 + x + row);
-        R(c, '#e8f6fc', xx + od, y, 4 + (row % 3), 0.8);
-      }
-    }
-    c.globalAlpha = 1;
-    if (L.daylight > 0.3 && L.sun.y < 130) {
-      const sx = L.sun.x - od - 0;
-      for (let y = 106; y < 140; y += 1.6) {
-        const wob = Math.sin(t * 3 + y * 0.8) * 2;
-        c.globalAlpha = L.daylight * 0.6 * (1 - (y - 106) / 40);
-        R(c, '#fff8d0', sx + wob - 3 + od, y, 6 + Math.sin(y + t) * 2, 0.8);
-      }
-      c.globalAlpha = 1;
-    }
-  }
-
-  const strands = [];
-  for (let i = 0; i < 16; i++) strands.push({ x: 66 + i * 4.4, y: 50 + Math.abs(i - 8) * 0.5, len: 22 + ((i * 7) % 12) });
-  for (let i = 0; i < 6; i++) strands.push({ x: 112 + i * 7, y: 80, len: 14 + ((i * 5) % 8) });
+  const glints = Array.from({ length: 26 }, (_, i) => ({ x: 14 + ((i * 37) % 96), y: 36 + ((i * 23) % 70), p: i * 1.3 }));
   function drawNear(c) {
     const t = G.time;
-    for (const s of strands) {
-      for (let k = 0; k < s.len; k += 0.8) {
-        const sway = Math.sin(t * 0.9 + s.x * 0.2 + k * 0.08) * k * 0.07;
-        R(c, k % 5 < 2 ? '#a6e27f' : '#6dbb5a', s.x + sway, s.y + k, 0.9, 0.8);
-      }
-      R(c, '#c4e88a', s.x + Math.sin(t * 0.9 + s.x * 0.2 + s.len * 0.08) * s.len * 0.07, s.y + s.len, 1.4, 1.2);
-    }
-    for (let i = 0; i < 12; i++) {
-      const rx = shoreX(150) + 6 + i * 11;
-      const ry = 138 + (i * 13) % 36;
-      c.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.4 + i);
-      R(c, '#e8f6fc', rx + Math.sin(t * 0.8 + i) * 3, ry, 5, 0.8);
+    for (const g of glints) {
+      const a = Math.sin(t * 1.7 + g.p);
+      if (a < 0.6) continue;
+      c.globalAlpha = (a - 0.6) * 2;
+      R(c, '#e0f0a0', g.x + Math.sin(t + g.p) * 0.6, g.y, 1.4, 1);
     }
     c.globalAlpha = 1;
-    for (let i = 0; i < 5; i++) {
-      const rx = shoreX(138 + i * 6) - 3;
-      for (let k = 0; k < 11; k++) R(c, '#4f7a2a', rx + Math.sin(t * 1.6 + i + k * 0.2) * k * 0.15, 140 + i * 6 - k, 0.9, 1);
-      R(c, '#6a3a1a', rx + Math.sin(t * 1.6 + i + 2) * 1.6, 140 + i * 6 - 14, 1.6, 4);
-    }
   }
 
   G.scenes.lake = {
@@ -400,18 +323,17 @@
     mtn: mtnC, far: farC, mid: midC, scene: sceneC, fore: foreC,
     k: { mtn: 0.015, far: 0.035, mid: 0.07, fore: -0.12 },
     tree: T,
-    bounds: [12, 164],
-    waterBounds: [178, 300],
-    shoreX: 172,
-    mist: [100, 126, 0.42],
-    exits: { jungle: { x: 40, y1: 129 } },
-    entry: { jungle: { x: 40, y1: 129, facing: 1 } },
-    blades: (x) => x < 150,
+    bounds: [12, Math.floor(shoreX(150) - 9)],
+    waterBounds: [Math.ceil(shoreX(157) + 12), 304],
+    shoreX: Math.round(shoreX(150)),
+    mist: [104, 260, 0.3],
+    exits: { jungle: { x: 24, y1: 128 } },
+    entry: { jungle: { x: 24, y1: 128, facing: 1 } },
+    blades: (x) => x < shoreX(176) - 10,
     drawFar(c, od) {
-      drawShimmer(c, od);
       drawWaterfall(c, od);
-      drawFish(c, od);
     },
+    drawWater,
     drawNear,
   };
 })();
