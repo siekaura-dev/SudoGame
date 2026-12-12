@@ -875,7 +875,7 @@
       limb(mdx, [[tx, top + 14], [tx + 4, top + 7], [tx + 9, top + 4]], 2.4, 1.2, { seed: tx + 2 });
       puffs(mdx, [[tx - 11, top + 5, 9], [tx + 11, top + 5, 9], [tx, top - 5, 10], [tx - 6, top - 1, 9], [tx + 6, top - 1, 9], [tx, top + 8, 9], [tx - 13, top + 10, 6], [tx + 13, top + 10, 6]], r, MIDL);
     }
-    for (const [tx, h] of [[72, 38], [94, 31], [140, 34], [163, 40]]) {
+    for (const [tx, h] of [[72, 46], [94, 38], [140, 42], [163, 48]]) {
       const top = 141 - h;
       limb(mdx, [[tx, 141], [tx + (r() - 0.5) * 2, top + h * 0.5], [tx, top + 7]], 3.2, 2.2, { seed: tx });
       limb(mdx, [[tx, top + 10], [tx - 3, top + 6], [tx - 6, top + 3]], 1.6, 0.9, { seed: tx + 1 });
