@@ -4,7 +4,8 @@ const API = (process.env.API || 'http://127.0.0.1:8377').replace(/\/+$/, '');
 const COUNT = Number(process.env.COUNT) || Infinity;
 const MIN_PAUSE = Number(process.env.MIN_PAUSE) || 2;
 const MAX_PAUSE = Number(process.env.MAX_PAUSE) || 6;
-const SKIP = new Set(['help', ...(process.env.SKIP || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+const TIME_COMMANDS = ['morning', 'noon', 'sunset', 'night', 'freeze-time', 'resume-time'];
+const SKIP = new Set(['help', ...TIME_COMMANDS, ...(process.env.SKIP || '').split(',').map((s) => s.trim()).filter(Boolean)]);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
