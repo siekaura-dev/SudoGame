@@ -58,15 +58,54 @@
 
   G.log('A monkey lives here. Type a command, e.g. "climb the tree and do a somersault". Type "help" for more.', 'sys');
 
+  const loadMs = performance.now();
+  const perfEl = document.getElementById('perf');
+  const perf = (G.perf = { loadMs, fps: 0, workMs: 0, worstMs: 0, frames: 0 });
+  let acc = 0;
+  let accN = 0;
+  let worst = 0;
+  let winStart = performance.now();
   let last = performance.now();
   function frame(now) {
+    const t0 = performance.now();
     G.update((now - last) / 1000);
     last = now;
     G.render(ctx);
     PF.draw(G.time);
+    const work = performance.now() - t0;
+    acc += work;
+    accN++;
+    worst = Math.max(worst, work);
+    perf.frames++;
+    if (now - winStart >= 1000) {
+      perf.fps = Math.round((accN * 1000) / (now - winStart));
+      perf.workMs = acc / accN;
+      perf.worstMs = worst;
+      perfEl.textContent = `${G.SW}x${G.SH} (q${G.Q}) | ${perf.fps} FPS | frame ${perf.workMs.toFixed(1)} ms (worst ${worst.toFixed(1)}) | startup ${Math.round(loadMs)} ms | ${PF.active ? 'WebGL ' + document.getElementById('screen').width + 'x' + document.getElementById('screen').height : '2D'}`;
+      acc = 0;
+      accN = 0;
+      worst = 0;
+      winStart = now;
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  const resBtn = document.getElementById('res');
+  const NAMES = { 1: '360p', 2: '720p', 3: '1080p', 4: '1440p', 5: '1800p', 6: '4K' };
+  resBtn.textContent = 'RES: ' + NAMES[G.Q];
+  resBtn.onclick = () => {
+    const q = (G.Q % 6) + 1;
+    try {
+      localStorage.setItem('mj.q', String(q));
+    } catch (e) {}
+    const u = new URL(location.href);
+    u.searchParams.set('q', String(q));
+    location.href = u.toString();
+  };
+  document.getElementById('full').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (frameEl.requestFullscreen) frameEl.requestFullscreen();
+  };
   const unlock = () => G.audio.unlock();
   window.addEventListener('keydown', unlock);
   window.addEventListener('pointerdown', unlock);

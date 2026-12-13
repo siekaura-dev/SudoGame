@@ -169,9 +169,9 @@
   };
 
   function fit() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.min(1920, Math.max(2, Math.round(out.clientWidth * dpr)));
-    const h = Math.min(1080, Math.max(2, Math.round(out.clientHeight * dpr)));
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.min(3840, Math.max(2, Math.round(out.clientWidth * dpr)));
+    const h = Math.min(2160, Math.max(2, Math.round(out.clientHeight * dpr)));
     if (out.width !== w || out.height !== h) {
       out.width = w;
       out.height = h;
@@ -183,15 +183,19 @@
     fit();
     const T = targets;
     gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    const filt = out.width < src.width ? gl.LINEAR : gl.NEAREST;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
 
     if (PF.bloom) {
       pass(progs.bright, T.t0, [sceneTex], (p) => gl.uniform1f(p.u('u_thr'), PF.threshold));
-      pass(progs.blur, T.t1, [T.t0.tex], (p) => gl.uniform2f(p.u('u_dir'), 2 / T.t0.w, 0));
-      pass(progs.blur, T.t2, [T.t1.tex], (p) => gl.uniform2f(p.u('u_dir'), 0, 1.5 / T.t1.h));
-      pass(progs.blur, T.t3, [T.t2.tex], (p) => gl.uniform2f(p.u('u_dir'), 2 / T.t2.w, 0));
-      pass(progs.blur, T.t4, [T.t3.tex], (p) => gl.uniform2f(p.u('u_dir'), 0, 1.5 / T.t3.h));
+      const q = src.height / 360;
+      pass(progs.blur, T.t1, [T.t0.tex], (p) => gl.uniform2f(p.u('u_dir'), (2 * q) / T.t0.w, 0));
+      pass(progs.blur, T.t2, [T.t1.tex], (p) => gl.uniform2f(p.u('u_dir'), 0, (1.5 * q) / T.t1.h));
+      pass(progs.blur, T.t3, [T.t2.tex], (p) => gl.uniform2f(p.u('u_dir'), (2 * q) / T.t2.w, 0));
+      pass(progs.blur, T.t4, [T.t3.tex], (p) => gl.uniform2f(p.u('u_dir'), 0, (1.5 * q) / T.t3.h));
     }
     pass(progs.final, null, [sceneTex, T.t2.tex, T.t4.tex], (p) => {
       gl.uniform1i(p.u('u_scene'), 0);
@@ -200,7 +204,7 @@
       gl.uniform1f(p.u('u_crt'), PF.crt ? 1 : 0);
       gl.uniform1f(p.u('u_bloom'), PF.bloom ? PF.bloomAmount : 0);
       gl.uniform1f(p.u('u_time'), time);
-      gl.uniform2f(p.u('u_src'), src.width, src.height);
+      gl.uniform2f(p.u('u_src'), 640, 360);
     });
   };
 })();

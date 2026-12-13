@@ -96,7 +96,7 @@ Game.mod({
         ellipse(ctx, cx - Math.round(rx * 0.25), cy - Math.round(ry * 0.45), Math.round(rx * 0.35), 1, '#a8d8f4');
         if (Math.floor(G.time * 4 + p.x) % 3 === 0) {
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(cx + Math.round(rx * 0.4), cy - 1, 2, 1);
+          ctx.fillRect(cx + Math.round(rx * 0.4), cy - G.Q, 2 * G.Q, G.Q);
         }
       }
       for (const r of ripples) {
@@ -105,7 +105,7 @@ Game.mod({
         ctx.fillStyle = '#e6f5ff';
         for (let a = 0; a < 24; a++) {
           const ang = (a / 24) * Math.PI * 2;
-          ctx.fillRect(Math.round(r.x * K + Math.cos(ang) * rad), Math.round(r.y * K + Math.sin(ang) * rad * 0.28), 1, 1);
+          ctx.fillRect(Math.round(r.x * K + Math.cos(ang) * rad), Math.round(r.y * K + Math.sin(ang) * rad * 0.28), G.Q, G.Q);
         }
       }
       ctx.globalAlpha = 1;
@@ -117,7 +117,7 @@ Game.mod({
       ctx.fillStyle = 'rgba(20,30,60,' + 0.28 * level + ')';
       ctx.fillRect(0, 0, G.SW, G.SH);
       ctx.fillStyle = 'rgba(200,225,255,' + 0.8 * level + ')';
-      for (const d of drops) ctx.fillRect(Math.round(d.x * K), Math.round(d.y * K), 1, Math.round(5 * K));
+      for (const d of drops) ctx.fillRect(Math.round(d.x * K), Math.round(d.y * K), G.Q, Math.round(5 * K));
     });
 
     function* hop(g) {

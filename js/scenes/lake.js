@@ -216,7 +216,7 @@
     c.fillStyle = '#e6f8f2';
     for (let k = 0; k < 24; k++) {
       const ang = (k / 24) * Math.PI * 2;
-      c.fillRect(Math.round((cx + Math.cos(ang) * rad) * K), Math.round((cy + Math.sin(ang) * rad * 0.28) * K), 1, 1);
+      c.fillRect(Math.round((cx + Math.cos(ang) * rad) * K), Math.round((cy + Math.sin(ang) * rad * 0.28) * K), G.Q, G.Q);
     }
     c.globalAlpha = 1;
   }

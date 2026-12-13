@@ -3,8 +3,17 @@
   const m = G.monkey;
   const W = G.W;
   const H = G.H;
-  const K = 2;
+  const Q = (() => {
+    let q = 3;
+    try {
+      const p = new URLSearchParams(location.search).get('q') || localStorage.getItem('mj.q');
+      if (p) q = Math.round(+p);
+    } catch (e) {}
+    return Math.max(1, Math.min(6, q || 3));
+  })();
+  const K = 2 * Q;
   const SPS = K / 1.5;
+  G.Q = Q;
   const SW = Math.round(W * K);
   const SH = Math.round(H * K);
   const LW = W + 60;
@@ -695,7 +704,8 @@
       d0 = DAY;
     }
     buf = upscale(buf, so, d0);
-    const img = outline(buf);
+    let img = outline(buf);
+    for (let q = 1; q < Q; q++) img = outline(img);
     rimLight(img, o.hang);
     mbuf.set(img);
     mx.putImageData(mimg, 0, 0);
@@ -737,7 +747,7 @@
         ctx.fillStyle = '#e6f5ff';
         for (let a = 0; a < 28; a++) {
           const ang = (a / 28) * Math.PI * 2;
-          ctx.fillRect(Math.round(m.x * K + Math.cos(ang) * rad), Math.round(wy + Math.sin(ang) * rad * 0.25), 1, 1);
+          ctx.fillRect(Math.round(m.x * K + Math.cos(ang) * rad), Math.round(wy + Math.sin(ang) * rad * 0.25), Q, Q);
         }
       }
       ctx.globalAlpha = 1;
@@ -1274,12 +1284,13 @@
       const x = Math.round(p.x * K);
       const y = Math.round(p.y * K);
       if (p.kind === 'spark') {
-        ctx.fillRect(x, y, 2, 2);
+        const s2 = 2 * Q;
+        ctx.fillRect(x, y, s2, s2);
         if (p.life > p.max * 0.4) {
-          ctx.fillRect(x - 2, y, 2, 2);
-          ctx.fillRect(x + 2, y, 2, 2);
-          ctx.fillRect(x, y - 2, 2, 2);
-          ctx.fillRect(x, y + 2, 2, 2);
+          ctx.fillRect(x - s2, y, s2, s2);
+          ctx.fillRect(x + s2, y, s2, s2);
+          ctx.fillRect(x, y - s2, s2, s2);
+          ctx.fillRect(x, y + s2, s2, s2);
         }
       } else {
         const s = Math.max(1, Math.round(p.s * K));
@@ -1312,6 +1323,11 @@
   function drawBubble(ctx) {
     const b = G.bubble;
     if (!b || G.time > b.until) return;
+    ctx.save();
+    ctx.scale(Q, Q);
+    const K = 2;
+    const SW = Math.round(G.W * 2);
+    const SPS = K / 1.5;
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.textBaseline = 'top';
     const w = Math.ceil(ctx.measureText(b.t).width) + 10;
@@ -1337,6 +1353,7 @@
     ctx.fillRect(tx + 1, y + h + 1, 2, 1);
     ctx.fillStyle = '#140a05';
     ctx.fillText(b.t, x + 5, y + 3);
+    ctx.restore();
   }
 
   G.render = function (ctx) {

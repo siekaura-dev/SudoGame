@@ -79,11 +79,11 @@ Game.mod({
       for (const z of zs) {
         const u = z.t / 2.4;
         ctx.globalAlpha = Math.min(1, (1 - u) * 1.6);
-        ctx.font = (z.big ? 16 : 8) + 'px "Press Start 2P", monospace';
+        ctx.font = (z.big ? 16 : 8) * G.Q + 'px "Press Start 2P", monospace';
         const x = Math.round((z.x + u * 14 + Math.sin(z.t * 3) * 2) * K);
         const y = Math.round((z.y - u * 26) * K);
         ctx.fillStyle = '#140a05';
-        ctx.fillText('Z', x + 1, y + 1);
+        ctx.fillText('Z', x + G.Q, y + G.Q);
         ctx.fillStyle = '#e8f0ff';
         ctx.fillText('Z', x, y);
       }

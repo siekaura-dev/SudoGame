@@ -76,7 +76,7 @@ Game.mod({
         }
       }
       const p = pos();
-      const s = (1 - 0.55 * p.u) * 1.4;
+      const s = (1 - 0.55 * p.u) * 1.4 * G.Q;
       const step = Math.PI / 4;
       const rot = Math.round((p.u * Math.PI * 2 * 4 * m.facing) / step) * step;
       ctx.save();
