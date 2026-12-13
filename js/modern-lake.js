@@ -4,7 +4,7 @@
   const G = window.Game;
   if (!G.modern || !G.vec) return;
   const { K, LW, rng, vnoise } = G.gfx;
-  const { layer, lin, ellipse, crown, trunk, branch, pine, leaf, tuft, flower, stone, range, fall } = G.vec;
+  const { layer, lin, ellipse, crown, trunk, branch, pine, leaf, tuft, flower, stone, boulder, range, fall } = G.vec;
   const W = G.W;
   const L = G.light;
   const TAU = Math.PI * 2;
@@ -51,23 +51,23 @@
     x.fill();
     x.clip();
     const rocks = [];
-    for (let y = 12; y < 132; y += 4.4) {
-      for (let px = -4; px < LW + 4; px += 5.6) {
-        const rx = px + (r() - 0.5) * 3 + ((y / 4.4) % 2) * 2.8;
-        if (Math.abs(rx - WFX) < 8 && y > WF_TOP) continue;
-        if (y < cliffTop(rx) - 4) continue;
-        const big = y > 108 ? 1.25 : 1;
-        rocks.push([rx, y + (r() - 0.5) * 1.6, (2.7 + r() * 2) * big, (2.1 + r() * 1.3) * big]);
+    let row = 0;
+    for (let y = 12; y < 132; row++) {
+      const base = 5 + (y - 12) * 0.035;
+      let px = -6 + (row % 2) * base * 0.7 + r() * 3;
+      while (px < LW + 6) {
+        const rx = base + r() * 3.5;
+        const ry = rx * (0.62 + r() * 0.15);
+        const top = cliffTop(px);
+        const cy = Math.max(y + (r() - 0.5) * 2, top + ry * 0.55);
+        const nearFall = Math.abs(px - WFX) < 6 + rx * 0.35 && cy > WF_TOP - 3;
+        if (!nearFall && top < 200 && cy < 134) rocks.push([px, cy, rx, ry]);
+        px += rx * (1.35 + r() * 0.35);
       }
+      y += base + 1.5;
     }
-    for (const [px, py, rx, ry] of rocks) {
-      const g = x.createRadialGradient(px - rx * 0.35, py - ry * 0.5, 0.2, px, py, rx * 1.1);
-      g.addColorStop(0, r() > 0.5 ? '#d8d6ce' : '#c6c8c6');
-      g.addColorStop(0.55, '#8f9294');
-      g.addColorStop(1, '#4a4e52');
-      ellipse(x, px, py, rx, ry, g, (r() - 0.5) * 0.5);
-      if (r() < 0.32) ellipse(x, px - rx * 0.1, py - ry * 0.75, rx * 0.7, ry * 0.35, 'rgba(110,168,72,0.85)');
-    }
+    rocks.sort((a, b) => a[1] - b[1]);
+    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.45);
     // Shade behind the falls, toward the waterline, and near the falls' sides.
     x.fillStyle = lin(x, WFX - 10, 0, WFX + 10, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.7)'], [0.7, 'rgba(20,24,28,0.7)'], [1, 'rgba(20,24,28,0)']]);
     x.fillRect(WFX - 10, WF_TOP, 20, 52);
@@ -101,7 +101,7 @@
       x.quadraticCurveTo(px + 1, ty + 10, px + 0.5, ty + 8 + r() * 12);
       x.stroke();
     }
-    for (const [px, rw] of [[176, 6], [184, 4], [210, 7], [222, 5], [168, 4], [234, 5]]) stone(x, px, 125.5, rw * 0.6, rw * 0.42, true);
+    for (const [px, rw] of [[164, 8], [176, 10], [184, 7], [208, 8], [220, 11], [234, 8]]) boulder(x, px, 125, rw / 2, rw / 3.2, r, true);
     S.far = c;
   })();
 

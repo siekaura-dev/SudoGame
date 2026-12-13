@@ -356,7 +356,7 @@
     }
     ctx.restore();
   }
-  G.vec = { layer, lin, blob, ellipse, crown, trunk, branch, pine, leaf, fern, tuft, flower, stone, range, fall };
+  G.vec = { layer, lin, blob, ellipse, crown, trunk, branch, pine, leaf, fern, tuft, flower, stone, boulder, range, fall };
 
   (function buildMountains() {
     const [c, x] = layer(LW);
