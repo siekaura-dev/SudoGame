@@ -102,6 +102,18 @@
     u.searchParams.set('q', String(q));
     location.href = u.toString();
   };
+  const smoothBtn = document.getElementById('smooth');
+  smoothBtn.textContent = 'SMOOTH: ' + (G.smooth ? 'ON' : 'OFF');
+  if (G.smooth) canvas.style.imageRendering = 'auto';
+  smoothBtn.onclick = () => {
+    const v = G.smooth ? '0' : '1';
+    try {
+      localStorage.setItem('mj.smooth', v);
+    } catch (e) {}
+    const u = new URL(location.href);
+    u.searchParams.set('smooth', v);
+    location.href = u.toString();
+  };
   document.getElementById('full').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (frameEl.requestFullscreen) frameEl.requestFullscreen();

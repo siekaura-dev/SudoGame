@@ -183,7 +183,7 @@
     fit();
     const T = targets;
     gl.bindTexture(gl.TEXTURE_2D, sceneTex);
-    const filt = out.width < src.width ? gl.LINEAR : gl.NEAREST;
+    const filt = window.Game.smooth || out.width < src.width ? gl.LINEAR : gl.NEAREST;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);

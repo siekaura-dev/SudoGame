@@ -14,6 +14,16 @@
   const K = 2 * Q;
   const SPS = K / 1.5;
   G.Q = Q;
+  const SMOOTH = (() => {
+    try {
+      const p = new URLSearchParams(location.search).get('smooth');
+      if (p != null) return p === '1';
+      return localStorage.getItem('mj.smooth') === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+  G.smooth = SMOOTH;
   const SW = Math.round(W * K);
   const SH = Math.round(H * K);
   const LW = W + 60;
@@ -66,8 +76,9 @@
       const t = (y / Math.max(1, h - 1)) * (rc.length - 1);
       const i = Math.min(rc.length - 2, Math.floor(t));
       const f = t - i;
+      const sc = SMOOTH ? [0, 1, 2].map((j) => Math.round(rc[i][j] + (rc[i + 1][j] - rc[i][j]) * f)) : null;
       for (let x = 0; x < w; x++) {
-        const c = f > bay(x, y) ? rc[i + 1] : rc[i];
+        const c = sc || (f > bay(x, y) ? rc[i + 1] : rc[i]);
         const k = (y * w + x) * 4;
         img.data[k] = c[0];
         img.data[k + 1] = c[1];
@@ -82,6 +93,12 @@
     const Y = Math.round(cy * K);
     const rr = Math.round(r * K);
     ctx.fillStyle = c;
+    if (SMOOTH) {
+      ctx.beginPath();
+      ctx.arc(cx * K, cy * K, r * K + 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
     for (let dy = -rr; dy <= rr; dy++) {
       const w = Math.floor(Math.sqrt(rr * rr - dy * dy + rr * 0.4));
       ctx.fillRect(X - w, Y + dy, 2 * w + 1, 1);
@@ -118,7 +135,31 @@
     pal = toRGB(pal);
     t = Math.min(0.999, Math.max(0, t)) * (pal.length - 1);
     const i = Math.min(pal.length - 2, Math.floor(t));
+    if (SMOOTH) {
+      const f = t - i;
+      const a = pal[i];
+      const b = pal[i + 1];
+      const o = SCR[(scrI = (scrI + 1) & 15)];
+      o[0] = a[0] + (b[0] - a[0]) * f;
+      o[1] = a[1] + (b[1] - a[1]) * f;
+      o[2] = a[2] + (b[2] - a[2]) * f;
+      o.length = 3;
+      return o;
+    }
     return t - i > bay(sx, sy) ? pal[i + 1] : pal[i];
+  }
+  const SCR = Array.from({ length: 16 }, () => [0, 0, 0]);
+  let scrI = 0;
+  function mixRGB(a, b, t) {
+    const o = SCR[(scrI = (scrI + 1) & 15)];
+    const r0 = a[0];
+    const g0 = a[1];
+    const b0 = a[2];
+    o[0] = r0 + (b[0] - r0) * t;
+    o[1] = g0 + (b[1] - g0) * t;
+    o[2] = b0 + (b[2] - b0) * t;
+    o.length = 3;
+    return o;
   }
   const cssCache = new Map();
   const css = (c) => {
@@ -145,6 +186,17 @@
         const c = fn((x + 0.5) / K, (y + 0.5) / K, x, y);
         if (!c) continue;
         const k = ((y - Y0) * Wp + (x - X0)) * 4;
+        if (c.length > 3 && c[3] < 1) {
+          const a = c[3];
+          if (a <= 0) continue;
+          const da = d[k + 3] / 255;
+          const oa = a + da * (1 - a);
+          d[k] = (c[0] * a + d[k] * da * (1 - a)) / oa;
+          d[k + 1] = (c[1] * a + d[k + 1] * da * (1 - a)) / oa;
+          d[k + 2] = (c[2] * a + d[k + 2] * da * (1 - a)) / oa;
+          d[k + 3] = oa * 255;
+          continue;
+        }
         d[k] = c[0];
         d[k + 1] = c[1];
         d[k + 2] = c[2];
@@ -162,10 +214,26 @@
       const dy = (y - cy) / r;
       const d = Math.sqrt(dx * dx + dy * dy);
       const e = d + (vnoise(x / 1.8 + seed, y / 1.8 - seed) - 0.5) * 2 * amp;
-      if (e > 1) return null;
+      const pxE = 1 / (r * K);
+      if (e > (SMOOTH ? 1 + pxE : 1)) return null;
       const nz = Math.sqrt(Math.max(0, 1 - d * d));
       const leaf = vnoise(x / 1.25 + seed * 3.1, y / 1.05 + seed);
       let l = -dx * 0.45 - dy * 0.75 + nz * 0.5 + (leaf - 0.5) * 0.85;
+      if (SMOOTH) {
+        l -= 0.5 * G.clamp((e - 0.8) / 0.12, 0, 1);
+        let c;
+        if (leaf < 0.15 && d < 0.85) c = mixRGB(P[0], pick(P, (l + 0.6) / 1.75, sx, sy), G.clamp((leaf - 0.11) / 0.04, 0, 1));
+        else if (leaf > 0.84 && l > 0.5) c = mixRGB(pick(P, (l + 0.6) / 1.75, sx, sy), P[P.length - 1], G.clamp((leaf - 0.84) / 0.04, 0, 1));
+        else c = pick(P, (l + 0.6) / 1.75, sx, sy);
+        const cov = G.clamp((1 + pxE - e) / (2 * pxE), 0, 1);
+        if (cov >= 1) return c;
+        const o = SCR[(scrI = (scrI + 1) & 15)];
+        o[0] = c[0];
+        o[1] = c[1];
+        o[2] = c[2];
+        o[3] = cov;
+        return o;
+      }
       if (e > 0.86) l -= 0.5;
       if (leaf < 0.15 && d < 0.85) return P[0];
       if (leaf > 0.84 && l > 0.5) return P[P.length - 1];
@@ -220,7 +288,9 @@
       let c;
       if (y < snowLine) c = pick(lit ? SNOW_L : SNOW_D, 0.75 - (streak > 0.64 ? 0.6 : 0) - v * 0.35, sx, sy);
       else c = pick(lit ? MROCK_L : MROCK_D, 0.5 + (streak - 0.5) * 1.2 + (fbm(x / 3, y / 3) - 0.5) * 0.5, sx, sy);
-      if (y > hz0 && ((y - hz0) / (baseY - hz0)) * 0.9 > bay(sx, sy)) c = haze;
+      if (SMOOTH) {
+        if (y > hz0) c = mixRGB(c, haze, Math.min(1, ((y - hz0) / (baseY - hz0)) * 0.9));
+      } else if (y > hz0 && ((y - hz0) / (baseY - hz0)) * 0.9 > bay(sx, sy)) c = haze;
       return fade ? mix(c, haze, fade) : c;
     });
   }
@@ -481,7 +551,7 @@
     }
   }
 
-  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, ditherGrad, disc, foliage, puffs, puff, frond, lerp, hash2, vnoise, fbm, pick, paint, css, mix, mountains, worley, rockPixel, cells, rubblePixel, limb, vine, pine, boulder, CLIFF, MOSSP, BARK };
+  G.gfx = { K, SW, SH, LW, mk, R, rng, rgb, bay, mixRGB, ditherGrad, disc, foliage, puffs, puff, frond, lerp, hash2, vnoise, fbm, pick, paint, css, mix, mountains, worley, rockPixel, cells, rubblePixel, limb, vine, pine, boulder, CLIFF, MOSSP, BARK };
   G.scenes = {};
 
   const sprites = (G.sprites = {});
@@ -648,6 +718,65 @@
     const b = (v >> 16) & 255;
     return ((255 << 24) | (Math.round(lerp(b, rgbc[2], a)) << 16) | (Math.round(lerp(g, rgbc[1], a)) << 8) | Math.round(lerp(r, rgbc[0], a))) >>> 0;
   }
+  const W4 = BW * 4;
+  const H4 = BH * 4;
+  const [m4c, m4x] = mk(W4, H4);
+  const m4img = m4x.createImageData(W4, H4);
+  const m4buf = new Uint32Array(m4img.data.buffer);
+  function scale2x(src, w, h) {
+    const W2 = w * 2;
+    const dst = new Uint32Array(W2 * h * 2);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const P = src[y * w + x];
+        const A = y > 0 ? src[(y - 1) * w + x] : P;
+        const B = x < w - 1 ? src[y * w + x + 1] : P;
+        const C = x > 0 ? src[y * w + x - 1] : P;
+        const D = y < h - 1 ? src[(y + 1) * w + x] : P;
+        let e0 = P;
+        let e1 = P;
+        let e2 = P;
+        let e3 = P;
+        if (C === A && C !== D && A !== B) e0 = A;
+        if (A === B && A !== C && B !== D) e1 = B;
+        if (D === C && D !== B && C !== A) e2 = C;
+        if (B === D && B !== A && D !== C) e3 = D;
+        const o = y * 2 * W2 + x * 2;
+        dst[o] = e0;
+        dst[o + 1] = e1;
+        dst[o + W2] = e2;
+        dst[o + W2 + 1] = e3;
+      }
+    }
+    return dst;
+  }
+  function outlineWH(buf, w, h) {
+    const out = new Uint32Array(buf);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (buf[i]) continue;
+        if ((x > 0 && buf[i - 1]) || (x < w - 1 && buf[i + 1]) || (y > 0 && buf[i - w]) || (y < h - 1 && buf[i + w])) out[i] = OUT;
+      }
+    }
+    return out;
+  }
+  function rimWH(img, w, h, hang) {
+    const strength = Math.max(L.daylight * 0.75, L.night * 0.35);
+    if (strength < 0.08) return;
+    const col = L.daylight > 0.25 ? [255, 232, 160] : [150, 175, 255];
+    const dxs = L.dir * m.facing;
+    const top = !hang && L.daylight > 0.25 && L.sun.e > 0.35;
+    const src = new Uint32Array(img);
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x;
+        const v = src[i];
+        if (!v || v === OUT) continue;
+        if (src[i + dxs] === OUT || src[i + 2 * dxs] === OUT || (top && (src[i - w] === OUT || src[i - 2 * w] === OUT))) img[i] = mixPx(v, col, strength * 0.65);
+      }
+    }
+  }
   function rimLight(img, hang) {
     const strength = Math.max(L.daylight * 0.75, L.night * 0.35);
     if (strength < 0.08) return;
@@ -703,12 +832,20 @@
       so = AY;
       d0 = DAY;
     }
-    buf = upscale(buf, so, d0);
-    let img = outline(buf);
-    for (let q = 1; q < Q; q++) img = outline(img);
-    rimLight(img, o.hang);
-    mbuf.set(img);
-    mx.putImageData(mimg, 0, 0);
+    if (SMOOTH) {
+      let s = scale2x(scale2x(buf, BW, BH), BW * 2, BH * 2);
+      for (let q = 0; q < 3; q++) s = outlineWH(s, W4, H4);
+      rimWH(s, W4, H4, o.hang);
+      m4buf.set(s);
+      m4x.putImageData(m4img, 0, 0);
+    } else {
+      buf = upscale(buf, so, d0);
+      let img = outline(buf);
+      for (let q = 1; q < Q; q++) img = outline(img);
+      rimLight(img, o.hang);
+      mbuf.set(img);
+      mx.putImageData(mimg, 0, 0);
+    }
 
     const ds = 1 - 0.28 * m.depth;
     if (m.loc === 'ground' && !o.hang) {
@@ -736,8 +873,14 @@
       ctx.rotate(Math.round(m.rot / step) * step);
       ctx.translate(0, 18 * SPS);
     }
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(mc, -DOX, -d0);
+    if (SMOOTH) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(m4c, -OX * SPS, -so * SPS, BW * SPS, BH * SPS);
+    } else {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(mc, -DOX, -d0);
+    }
     ctx.restore();
     if (m.loc === 'water' && m.y < G.GROUND + 26) {
       const wy = (G.GROUND - 3) * K;
@@ -777,13 +920,13 @@
       const t = Math.min(1, y / (140 * K));
       const dens = Math.pow(t, 2.3) * 0.95;
       for (let x = 0; x < SW; x++) {
-        if (bay(x, y) < dens) {
+        if (SMOOTH || bay(x, y) < dens) {
           const k = (y * SW + x) * 4;
           const c = t > 0.8 ? [255, 190, 110] : [255, 130, 90];
           img.data[k] = c[0];
           img.data[k + 1] = c[1];
           img.data[k + 2] = c[2];
-          img.data[k + 3] = 255;
+          img.data[k + 3] = SMOOTH ? dens * 255 : 255;
         }
       }
     }
@@ -998,12 +1141,13 @@
         const u = x / mw;
         const v = Math.sin(u * TAU * 2 + y * 0.09) + Math.sin(u * TAU * 3 - y * 0.06 + 1.7) + 0.5 * Math.sin(u * TAU * 5 + y * 0.15);
         const n = (v + 2.5) / 5;
-        if ((n - 0.45) * 3 * fade > bay(x, y)) {
+        const md = (n - 0.45) * 3 * fade;
+        if (SMOOTH ? md > 0 : md > bay(x, y)) {
           const k = (y * mw + x) * 4;
           img.data[k] = 235;
           img.data[k + 1] = 246;
           img.data[k + 2] = 242;
-          img.data[k + 3] = 255;
+          img.data[k + 3] = SMOOTH ? Math.min(1, md) * 255 : 255;
         }
       }
     }

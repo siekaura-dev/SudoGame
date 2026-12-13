@@ -122,7 +122,8 @@
         t += (vnoise(x / 9, y / 1.3) - 0.5) * 0.25;
         let c = pick(WATER, t, sx, sy);
         if (y >= SHORE[0][0] && dist < 8) {
-          if ((1 - dist / 8) * 0.9 > bay(sx, sy)) c = pick(WATER, 0.98, sx, sy);
+          if (G.smooth) c = G.gfx.mixRGB(c, pick(WATER, 0.98, sx, sy), Math.min(1, (1 - dist / 8) * 0.9));
+          else if ((1 - dist / 8) * 0.9 > bay(sx, sy)) c = pick(WATER, 0.98, sx, sy);
           if (dist < 1.4) c = FOAM;
         }
         return c;
