@@ -339,8 +339,9 @@
   function range(x, peaks, base, top, bottom, snowTint) {
       const seed = peaks[0][0];
       const prof = (px, qx, qy, hw) => {
-        const t = Math.hypot((px - qx) / hw, 0.07);
-        return qy + (base - qy) * (1 - Math.pow(Math.max(0, 1 - t), 1.7)) - (base - qy) * 0.07 * 0.6;
+        const c = 0.24;
+        const t = Math.hypot((px - qx) / hw, c) - c;
+        return qy + (base - qy) * (1 - Math.pow(Math.max(0, 1 - t), 1.6));
       };
       const yAt = (px) => {
         let y = base + 20;
