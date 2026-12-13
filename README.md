@@ -80,7 +80,7 @@ Commands added by the Day & Night mod: `sunrise`, `make it day`, `sunset`, `make
 
 `js/postfx.js` renders the game canvas through WebGL: bloom (bright pass, two blur levels). The CRT pass (curvature, scanlines, RGB mask) is still in the shader but always off. Tune `G.postfx.threshold`, `G.postfx.bloomAmount`, `G.postfx.bloom`. If WebGL is unavailable the game falls back to the plain 2D canvas.
 
-STYLE: MODERN (`?modern=1`) swaps the pixel art for vector art drawn by code: `js/modern.js` (jungle, rigged monkey, sun, clouds, waterfall) and `js/modern-lake.js` (lake). The snake and vine mods draw vector versions when `G.vec` exists.
+The game always uses vector art drawn by code: `js/modern.js` (jungle, rigged monkey, sun, clouds, waterfall) and `js/modern-lake.js` (lake). The snake and vine mods draw vector versions when `G.vec` exists.
 
 ## Scenes
 

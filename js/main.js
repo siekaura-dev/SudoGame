@@ -102,30 +102,7 @@
     u.searchParams.set('q', String(q));
     location.href = u.toString();
   };
-  const smoothBtn = document.getElementById('smooth');
-  smoothBtn.textContent = 'SMOOTH: ' + (G.smooth ? 'ON' : 'OFF');
-  if (G.smooth) canvas.style.imageRendering = 'auto';
-  smoothBtn.onclick = () => {
-    const v = G.smooth ? '0' : '1';
-    try {
-      localStorage.setItem('mj.smooth', v);
-    } catch (e) {}
-    const u = new URL(location.href);
-    u.searchParams.set('smooth', v);
-    location.href = u.toString();
-  };
-  const styleBtn = document.getElementById('style');
-  styleBtn.textContent = 'STYLE: ' + (G.modern ? 'MODERN' : 'RETRO');
-  if (G.modern) smoothBtn.style.display = 'none';
-  styleBtn.onclick = () => {
-    const v = G.modern ? '0' : '1';
-    try {
-      localStorage.setItem('mj.modern', v);
-    } catch (e) {}
-    const u = new URL(location.href);
-    u.searchParams.set('modern', v);
-    location.href = u.toString();
-  };
+  canvas.style.imageRendering = 'auto';
   document.getElementById('full').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (frameEl.requestFullscreen) frameEl.requestFullscreen();

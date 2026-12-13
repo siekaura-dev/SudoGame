@@ -23,8 +23,8 @@
       return false;
     }
   };
-  const MODERN = flag('modern');
-  const SMOOTH = MODERN || flag('smooth');
+  const MODERN = true;
+  const SMOOTH = true;
   G.modern = MODERN;
   G.smooth = SMOOTH;
   const MD = (G.modernDraw = {});

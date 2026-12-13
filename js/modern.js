@@ -203,6 +203,55 @@
     }
   }
 
+  function boulder(c, x, y, rx, ry, r, moss) {
+    const n = 9;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + (r() - 0.5) * 0.35;
+      const k = 0.8 + r() * 0.24;
+      const flat = Math.sin(a) > 0.35 ? 0.88 : 1;
+      pts.push([x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k * flat]);
+    }
+    const p = new Path2D();
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const m0 = mid(pts[n - 1], pts[0]);
+    p.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < n; i++) {
+      const m = mid(pts[i], pts[(i + 1) % n]);
+      p.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]);
+    }
+    ellipse(c, x + rx * 0.12, y + ry * 0.7, rx * 1.05, ry * 0.45, 'rgba(15,18,22,0.35)');
+    const warm = r() > 0.5;
+    const g = c.createRadialGradient(x - rx * 0.4, y - ry * 0.5, 0.3, x, y, Math.max(rx, ry) * 1.25);
+    g.addColorStop(0, warm ? '#dedbd0' : '#d0d4d4');
+    g.addColorStop(0.45, warm ? '#a3a29a' : '#969c9e');
+    g.addColorStop(1, warm ? '#5a5a56' : '#4c5258');
+    c.fillStyle = g;
+    c.fill(p);
+    c.save();
+    c.clip(p);
+    ellipse(c, x + rx * 0.15, y + ry * 0.95, rx * 1.1, ry * 0.55, 'rgba(28,30,34,0.35)');
+    ellipse(c, x - rx * 0.38, y - ry * 0.42, rx * 0.34, ry * 0.2, 'rgba(255,255,255,0.22)', -0.3);
+    if (moss) {
+      ellipse(c, x - rx * 0.1, y - ry * 1.0, rx * 0.95, ry * 0.5, 'rgba(98,160,64,0.9)');
+      ellipse(c, x - rx * 0.3, y - ry * 1.05, rx * 0.5, ry * 0.3, 'rgba(150,205,90,0.8)');
+    }
+    if (r() < 0.4) {
+      c.strokeStyle = 'rgba(40,42,46,0.55)';
+      c.lineWidth = 0.3;
+      c.beginPath();
+      const cx = x + (r() - 0.5) * rx;
+      c.moveTo(cx, y - ry * 0.3);
+      c.lineTo(cx + (r() - 0.5) * rx * 0.4, y + ry * 0.2);
+      c.lineTo(cx + (r() - 0.5) * rx * 0.5, y + ry * 0.7);
+      c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = 'rgba(30,32,36,0.5)';
+    c.lineWidth = 0.3;
+    c.stroke(p);
+  }
+
   const J = G.scenes.jungle;
   const WFX = 118;
   const WF_TOP = 88;
@@ -340,30 +389,31 @@
     for (let px = JCL.x0; px <= JCL.x1; px += 1) x.lineTo(px, cliffTop(px));
     x.lineTo(JCL.x1, 124);
     x.closePath();
-    x.fillStyle = '#3a3d42';
+    x.fillStyle = '#34373c';
     x.fill();
-    x.clip();
-    const rocks = [];
-    for (let y = 82; y < 126; y += 4.2) {
-      for (let px = JCL.x0 - 4; px < JCL.x1 + 4; px += 5.5) {
-        const rx = px + (r() - 0.5) * 3 + ((y / 4.2) % 2) * 2.7;
-        if (Math.abs(rx - WFX) < 6) continue;
-        rocks.push([rx, y + (r() - 0.5) * 1.5, 2.6 + r() * 1.9, 2 + r() * 1.3]);
-      }
-    }
-    for (const [px, py, rx, ry] of rocks) {
-      const g = x.createRadialGradient(px - rx * 0.35, py - ry * 0.5, 0.2, px, py, rx * 1.1);
-      const v = r();
-      g.addColorStop(0, v > 0.5 ? '#d6d4cc' : '#c4c6c4');
-      g.addColorStop(0.55, '#8d9092');
-      g.addColorStop(1, '#4c5054');
-      ellipse(x, px, py, rx, ry, g, (r() - 0.5) * 0.5);
-      if (r() < 0.3) ellipse(x, px - rx * 0.1, py - ry * 0.75, rx * 0.7, ry * 0.35, 'rgba(110,168,72,0.85)');
-    }
     x.fillStyle = lin(x, WFX - 7, 0, WFX + 7, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.75)'], [0.7, 'rgba(20,24,28,0.75)'], [1, 'rgba(20,24,28,0)']]);
     x.fillRect(WFX - 7, WF_TOP, 14, 40);
-    x.fillStyle = lin(x, 0, 108, 0, 124, [[0, 'rgba(20,40,30,0)'], [1, 'rgba(20,40,30,0.45)']]);
-    x.fillRect(JCL.x0, 108, JCL.x1 - JCL.x0, 16);
+    x.restore();
+    x.save();
+    x.beginPath();
+    x.rect(JCL.x0 - 8, 60, JCL.x1 - JCL.x0 + 16, 64);
+    x.clip();
+    const rocks = [];
+    let row = 0;
+    for (let y = 86; y < 130; y += 6.5, row++) {
+      let px = JCL.x0 - 2 + (row % 2) * 4 + r() * 3;
+      while (px < JCL.x1 + 2) {
+        const rx = 5 + r() * 3.5 + (y - 86) * 0.07;
+        const ry = rx * (0.62 + r() * 0.15);
+        const cy = Math.max(y + (r() - 0.5) * 2, cliffTop(px) + ry * 0.55);
+        if (Math.abs(px - WFX) > 5 + rx * 0.3) rocks.push([px, cy, rx, ry]);
+        px += rx * (1.35 + r() * 0.35);
+      }
+    }
+    rocks.sort((a, b) => a[1] - b[1]);
+    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.45);
+    x.fillStyle = lin(x, 0, 110, 0, 124, [[0, 'rgba(20,40,30,0)'], [1, 'rgba(20,40,30,0.4)']]);
+    x.fillRect(JCL.x0 - 8, 110, JCL.x1 - JCL.x0 + 16, 14);
     x.restore();
     for (let i = 0; i < 26; i++) {
       const side = i % 2 ? 1 : -1;
@@ -392,7 +442,7 @@
       x.lineTo(px + 2 + r() * 4, py);
       x.stroke();
     }
-    for (const [px, rw] of [[96, 6], [104, 4], [128, 5], [136, 7], [146, 4], [86, 4], [160, 5]]) stone(x, px, 122.5, rw / 2, rw / 3, true);
+    for (const [px, rw] of [[84, 7], [96, 10], [106, 7], [130, 8], [140, 11], [152, 7], [164, 8]]) boulder(x, px, 122.5, rw / 2, rw / 3.2, r, true);
     J.far = c;
   })();
 
