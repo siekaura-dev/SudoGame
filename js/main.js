@@ -114,6 +114,18 @@
     u.searchParams.set('smooth', v);
     location.href = u.toString();
   };
+  const styleBtn = document.getElementById('style');
+  styleBtn.textContent = 'STYLE: ' + (G.modern ? 'MODERN' : 'RETRO');
+  if (G.modern) smoothBtn.style.display = 'none';
+  styleBtn.onclick = () => {
+    const v = G.modern ? '0' : '1';
+    try {
+      localStorage.setItem('mj.modern', v);
+    } catch (e) {}
+    const u = new URL(location.href);
+    u.searchParams.set('modern', v);
+    location.href = u.toString();
+  };
   document.getElementById('full').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (frameEl.requestFullscreen) frameEl.requestFullscreen();

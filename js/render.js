@@ -14,15 +14,18 @@
   const K = 2 * Q;
   const SPS = K / 1.5;
   G.Q = Q;
-  const SMOOTH = (() => {
+  const flag = (name) => {
     try {
-      const p = new URLSearchParams(location.search).get('smooth');
+      const p = new URLSearchParams(location.search).get(name);
       if (p != null) return p === '1';
-      return localStorage.getItem('mj.smooth') === '1';
+      return localStorage.getItem('mj.' + name) === '1';
     } catch (e) {
       return false;
     }
-  })();
+  };
+  const MODERN = flag('modern');
+  const SMOOTH = MODERN || flag('smooth');
+  G.modern = MODERN;
   G.smooth = SMOOTH;
   const SW = Math.round(W * K);
   const SH = Math.round(H * K);
@@ -823,6 +826,7 @@
   G.pose('eat', () => ({ hy: wave(5, 2), armF: [4, 5, 1], sprites: [['banana', 11, -37]], mouth: wave(5, 2) === 1 }));
 
   G.drawMonkey = function (ctx) {
+    if (G.drawMonkeyModern) return G.drawMonkeyModern(ctx);
     const o = (G.poses[m.pose] || G.poses.idle)(m, G.time) || {};
     let buf = compose(o);
     let so = OY;
@@ -1163,6 +1167,7 @@
     { x: 250, y: 10, w: 30, h: 11, s: 4, sp: cloudSprite(13, 30, 11) },
     { x: 100, y: 54, w: 26, h: 9, s: 1.5, sp: cloudSprite(17, 26, 9) },
   ];
+  G.clouds = clouds;
   const [cloudC, cdx] = mk(SW, 80 * K);
   function drawClouds(ctx) {
     cdx.clearRect(0, 0, SW, cloudC.height);
@@ -1232,7 +1237,8 @@
       ctx.globalAlpha = 1;
     }
     const sun = L.sun;
-    if (sun.y < 160) {
+    if (sun.y < 160 && G.drawSunModern) G.drawSunModern(ctx, sun);
+    else if (sun.y < 160) {
       const warm = G.clamp(sun.e * 2, 0, 1);
       const col = warm > 0.6 ? '#fff6b0' : '#ffb060';
       for (const [r, a] of [[28, 0.08], [22, 0.1], [17, 0.14]]) {
@@ -1579,7 +1585,7 @@
       drawSparkles(c, od);
     },
     drawNear(c) {
-      drawVines(c);
+      if (!G.modern) drawVines(c);
       drawLeaves(c);
       drawButterflies(c);
     },
