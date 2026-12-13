@@ -47,6 +47,38 @@ Game.mod({
       if (!P) return;
       const len = P.L + 6;
       const bend = G.clamp(-V.va * 0.06, -0.12, 0.12);
+      if (G.vec) {
+        // Modern style: smooth vine with leaves (G.vec exists only when STYLE is MODERN).
+        const at = (s) => {
+          const a = V.a + bend * Math.sin((s / len) * Math.PI);
+          return [P.x + Math.sin(a) * s, P.y + Math.cos(a) * s];
+        };
+        ctx.save();
+        ctx.setTransform(G.gfx.K, 0, 0, G.gfx.K, 0, 0);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const [w, col] of [[1.6, '#1d4a18'], [0.9, '#4f9a36'], [0.35, '#9ad86a']]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          for (let s = 0; s <= len; s += 1) {
+            const [x, y] = at(s);
+            if (s) ctx.lineTo(x, y);
+            else ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        }
+        for (let s = 3; s < len; s += 3.4) {
+          const [x, y] = at(s);
+          const side = Math.floor(s / 3.4) % 2 ? 1 : -1;
+          G.vec.leaf(ctx, x, y, side > 0 ? 0.5 + V.a : 2.64 + V.a, 3, 1.1, LEAVES[Math.floor(s) % 3], '#1d4a18');
+        }
+        const [ex, ey] = at(len);
+        G.vec.ellipse(ctx, ex, ey, 1.1, 0.9, '#86c454');
+        G.vec.crown(ctx, P.x, P.y - 0.5, 2.6, G.gfx.rng(5), 'bright');
+        ctx.restore();
+        return;
+      }
       let lx = P.x;
       let ly = P.y;
       for (let s = 0; s <= len; s += 0.6) {

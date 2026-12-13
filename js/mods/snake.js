@@ -12,7 +12,12 @@ Game.mod({
     const BELLY = '#d8d070';
 
     const [bushC, bushX] = mk(30 * K, 20 * K);
-    puffs(bushX, [[8, 12, 4.4], [15, 9.5, 5.6], [22, 12, 4.4], [10.5, 15, 4], [19.5, 15, 4], [15, 14.5, 4.4]], rng(57));
+    const V = G.vec; // set only when STYLE is MODERN
+    if (V) {
+      bushX.setTransform(K, 0, 0, K, 0, 0);
+      const br = rng(57);
+      for (const [x, y, s] of [[9, 13, 4.6], [21, 13, 4.6], [15, 11, 5.6]]) V.crown(bushX, x, y, s, br, 'bright');
+    } else puffs(bushX, [[8, 12, 4.4], [15, 9.5, 5.6], [22, 12, 4.4], [10.5, 15, 4], [19.5, 15, 4], [15, 14.5, 4.4]], rng(57));
 
     if (G.audio) {
       G.audio.define('hiss', ({ noise }) => {
@@ -105,6 +110,13 @@ Game.mod({
     }
 
     function stone(ctx, x, y) {
+      if (V) {
+        ctx.save();
+        ctx.setTransform(K, 0, 0, K, 0, 0);
+        V.stone(ctx, x, y, 2.3, 1.9, false);
+        ctx.restore();
+        return;
+      }
       disc(ctx, x, y, 2.4, '#2a2c30');
       disc(ctx, x - 0.2, y - 0.2, 1.8, '#9d9e9e');
       R(ctx, '#ffffff', x - 1.1, y - 1.1, 0.8, 0.8);
@@ -119,6 +131,7 @@ Game.mod({
         const k = s / Math.max(1, len);
         pts.push([S.x + Math.sin(s * 0.22 + sway) * 2 * k + wob * k * k, S.y - s, s]);
       }
+      if (V) return drawSnakeVec(ctx, pts, len);
       for (const [x, y] of pts) disc(ctx, x, y, 3, BODY[0]);
       for (const [x, y, s] of pts) {
         const band = Math.floor((len - s) / 3) % 2 === 0;
@@ -164,6 +177,93 @@ Game.mod({
           R(ctx, '#d83a3a', dir > 0 ? tx + 2.4 : tx - 3, hy + 1.1, 0.6, 0.6);
         }
       }
+    }
+
+    function drawSnakeVec(ctx, pts, len) {
+      const dir = m.x > S.x ? 1 : -1;
+      const path = () => {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      };
+      ctx.save();
+      ctx.setTransform(K, 0, 0, K, 0, 0);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      path();
+      ctx.strokeStyle = BODY[0];
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = V.lin(ctx, S.x - 3, 0, S.x + 3, 0, [[0, BODY[3]], [0.5, BODY[2]], [1, BODY[1]]]);
+      ctx.lineWidth = 4.6;
+      ctx.stroke();
+      ctx.setLineDash([1.6, 1.8]);
+      ctx.lineDashOffset = -len;
+      ctx.strokeStyle = 'rgba(23,61,20,0.55)';
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x + dir * 1, y) : ctx.moveTo(x + dir * 1, y)));
+      ctx.strokeStyle = BELLY;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      const hp = head();
+      const hx = hp.x + dir * 1.2;
+      const hy = hp.y - 1;
+      V.ellipse(ctx, hx, hy, 4.6, 3.6, BODY[0]);
+      const hg = ctx.createRadialGradient(hx - dir * 1, hy - 1.4, 0.3, hx, hy, 4);
+      hg.addColorStop(0, BODY[3]);
+      hg.addColorStop(0.6, BODY[2]);
+      hg.addColorStop(1, BODY[1]);
+      V.ellipse(ctx, hx, hy, 4, 3.1, hg);
+      V.ellipse(ctx, hx + dir * 1.4, hy + 1.6, 2.2, 0.8, BELLY);
+      if (S.bump) {
+        V.ellipse(ctx, hx - dir * 0.4, hy - 3.4, 1.6, 1.4, BODY[0]);
+        V.ellipse(ctx, hx - dir * 0.4, hy - 3.4, 1.2, 1, '#e89a9a');
+      }
+      const ex = hx + dir * 1.4;
+      const ey = hy - 0.9;
+      if (S.state === 'dizzy' || (S.state === 'sinking' && S.bump)) {
+        const a = S.t * 10;
+        for (const ox of [-1, 1]) {
+          V.ellipse(ctx, ex + ox, ey, 0.9, 0.9, '#ffffff');
+          V.ellipse(ctx, ex + ox + Math.cos(a) * 0.4, ey + Math.sin(a) * 0.4, 0.4, 0.4, '#140a05');
+        }
+        for (let i = 0; i < 3; i++) {
+          const ang = G.time * 5 + (i * Math.PI * 2) / 3;
+          const sx = hx + Math.cos(ang) * 5.5;
+          const sy = hy - 6 + Math.sin(ang) * 1.6;
+          ctx.fillStyle = '#ffe45c';
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr2 = k % 2 ? 0.6 : 1.5;
+            const aa = (k / 10) * Math.PI * 2 + G.time * 3;
+            ctx.lineTo(sx + Math.cos(aa) * rr2, sy + Math.sin(aa) * rr2);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else {
+        V.ellipse(ctx, ex, ey, 1, 1, '#ffe45c');
+        V.ellipse(ctx, ex + dir * 0.15, ey, 0.25, 0.8, '#140a05');
+        V.ellipse(ctx, ex - 0.3, ey - 0.4, 0.25, 0.25, '#ffffff');
+        if ((S.state === 'up' || S.state === 'rising') && Math.sin(G.time * 13) > 0.3) {
+          const tx = hx + dir * 3.8;
+          ctx.strokeStyle = '#d83a3a';
+          ctx.lineWidth = 0.5;
+          ctx.beginPath();
+          ctx.moveTo(tx, hy + 0.9);
+          ctx.lineTo(tx + dir * 2.4, hy + 0.9);
+          ctx.lineTo(tx + dir * 3.2, hy + 0.2);
+          ctx.moveTo(tx + dir * 2.4, hy + 0.9);
+          ctx.lineTo(tx + dir * 3.2, hy + 1.6);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     G.on('ground', (ctx) => {

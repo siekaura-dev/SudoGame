@@ -1,6 +1,6 @@
 (function () {
   const G = window.Game;
-  const PF = (G.postfx = { active: false, crt: true, bloom: true, threshold: 0.78, bloomAmount: 0.6 });
+  const PF = (G.postfx = { active: false, crt: false, bloom: true, threshold: 0.78, bloomAmount: 0.6 });
   let gl;
   let out;
   let src;

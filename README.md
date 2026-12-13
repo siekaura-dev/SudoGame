@@ -18,7 +18,7 @@ Set `PORT` to use another port. The server listens on 127.0.0.1 only, so nothing
 | Call | Body | What it does |
 |---|---|---|
 | `POST /api/command` | `{"text": "climb the tree and wave"}` | Runs the text as if typed. Replies `{"ok", "matched": [command ids], "unknown": [parts not understood]}`. |
-| `POST /api/settings` | any of `{"crt": bool, "bloom": bool, "sfx": bool, "freezeTime": bool, "hour": 0-24}` | Changes settings and updates the on-screen buttons. Replies with all settings. |
+| `POST /api/settings` | any of `{"crt": bool, "bloom": bool, "sfx": bool, "freezeTime": bool, "hour": 0-24}` | Changes settings and updates the on-screen buttons. Replies with all settings. CRT is always off: `crt` is accepted but ignored and always reported as `false`. |
 | `GET /api/settings` | | Current settings. |
 | `GET /api/state` | | Scene, clock, monkey position, pose and location, whether it is busy or asleep, and settings. |
 | `GET /api/commands` | | Every command id with its help text and example, including commands from mods. |
@@ -78,7 +78,9 @@ Commands added by the Day & Night mod: `sunrise`, `make it day`, `sunset`, `make
 
 ## Shader pass
 
-`js/postfx.js` renders the game canvas through WebGL: bloom (bright pass, two blur levels), then CRT (curvature, scanlines, RGB mask, vignette, slight color fringing and flicker). Tune `G.postfx.threshold`, `G.postfx.bloomAmount`, `G.postfx.crt`, `G.postfx.bloom`. If WebGL is unavailable the game falls back to the plain 2D canvas with the CSS scanline overlay.
+`js/postfx.js` renders the game canvas through WebGL: bloom (bright pass, two blur levels). The CRT pass (curvature, scanlines, RGB mask) is still in the shader but always off. Tune `G.postfx.threshold`, `G.postfx.bloomAmount`, `G.postfx.bloom`. If WebGL is unavailable the game falls back to the plain 2D canvas.
+
+STYLE: MODERN (`?modern=1`) swaps the pixel art for vector art drawn by code: `js/modern.js` (jungle, rigged monkey, sun, clouds, waterfall) and `js/modern-lake.js` (lake). The snake and vine mods draw vector versions when `G.vec` exists.
 
 ## Scenes
 

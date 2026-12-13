@@ -138,22 +138,17 @@
   setInterval(() => {
     clock.textContent = G.clockText();
   }, 250);
-  const crt = document.getElementById('crt');
   const bloom = document.getElementById('bloom');
-  const crtOn = () => (PF.active ? !!PF.crt : !frameEl.classList.contains('nocrt'));
+  // CRT is always off; the API still accepts `crt` but it has no effect.
+  PF.crt = false;
   G.settings = {
     get() {
-      return { crt: crtOn(), bloom: PF.active ? !!PF.bloom : false, sfx: !!G.audio.on, freezeTime: !G.cycle, hour: Math.round(G.hour * 100) / 100 };
+      return { crt: false, bloom: PF.active ? !!PF.bloom : false, sfx: !!G.audio.on, freezeTime: !G.cycle, hour: Math.round(G.hour * 100) / 100 };
     },
     set(s) {
       if (typeof s.sfx === 'boolean') {
         G.audio.setOn(s.sfx);
         sfx.textContent = 'SFX: ' + (G.audio.on ? 'ON' : 'OFF');
-      }
-      if (typeof s.crt === 'boolean') {
-        if (PF.active) PF.crt = s.crt;
-        else frameEl.classList.toggle('nocrt', !s.crt);
-        crt.textContent = 'CRT: ' + (crtOn() ? 'ON' : 'OFF');
       }
       if (typeof s.bloom === 'boolean' && PF.active) {
         PF.bloom = s.bloom;
@@ -168,7 +163,6 @@
     G.audio.unlock();
     G.settings.set({ sfx: !G.audio.on });
   };
-  crt.onclick = () => G.settings.set({ crt: !crtOn() });
   if (PF.active) bloom.onclick = () => G.settings.set({ bloom: !PF.bloom });
   else bloom.style.display = 'none';
   if (location.hash.length > 1) setTimeout(() => G.execute(decodeURIComponent(location.hash.slice(1))), 300);

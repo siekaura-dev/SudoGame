@@ -215,9 +215,7 @@
   };
   const hillTop = (x) => 96 + 6 * Math.sin(x * 0.07) + 4 * Math.sin(x * 0.19 + 2) + 2 * Math.sin(x * 0.5);
 
-  (function buildMountains() {
-    const [c, x] = layer(LW);
-    const range = (peaks, base, top, bottom, snowTint) => {
+  function range(x, peaks, base, top, bottom, snowTint) {
       const yAt = (px) => {
         let y = base + 20;
         for (const [qx, qy, hw] of peaks) y = Math.min(y, qy + Math.abs(px - qx) * ((base - qy) / hw));
@@ -256,9 +254,65 @@
       x.fillStyle = lin(x, 0, base - 40, 0, base, [[0, 'rgba(190,214,236,0)'], [1, 'rgba(190,214,236,0.85)']]);
       x.fillRect(0, base - 40, LW, 60);
       x.restore();
-    };
-    range([[262, 70, 34], [318, 64, 34], [366, 72, 30], [20, 72, 30]], 114, '#9aa6d8', '#c8d6ee', '#f4f8ff');
-    range([[44, 74, 26], [86, 46, 30], [120, 40, 49], [156, 42, 32], [196, 66, 26], [262, 82, 30], [318, 76, 30], [366, 83, 26]], 114, '#7c8cc8', '#b6c8e8', '#ffffff');
+  }
+  // Animated vector waterfall. ctx is in device pixels; od is the layer offset in game units.
+  function fall(ctx, od, X, top, bot, w0, w1, rock) {
+    const t = G.time;
+    ctx.save();
+    ctx.setTransform(K, 0, 0, K, od * K, 0);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(X - w0, top);
+    ctx.lineTo(X + w0, top);
+    ctx.quadraticCurveTo(X + w0 + 0.5, (top + bot) / 2, X + w1, bot);
+    ctx.lineTo(X - w1, bot);
+    ctx.quadraticCurveTo(X - w0 - 0.5, (top + bot) / 2, X - w0, top);
+    ctx.closePath();
+    ctx.fillStyle = lin(ctx, X - w1, 0, X + w1, 0, [[0, 'rgba(90,160,180,0.85)'], [0.25, '#bfeaf2'], [0.5, '#f2fcff'], [0.75, '#bfeaf2'], [1, 'rgba(90,160,180,0.85)']]);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    for (let i = 0; i < 14; i++) {
+      const u = (i + 0.5) / 14 - 0.5;
+      ctx.strokeStyle = i % 3 ? 'rgba(255,255,255,0.75)' : 'rgba(120,190,210,0.6)';
+      ctx.lineWidth = 0.4 + (i % 4) * 0.18;
+      ctx.setLineDash([3 + (i % 5), 2 + (i % 3) * 1.5]);
+      ctx.lineDashOffset = -t * (22 + (i % 4) * 5) - i * 7;
+      ctx.beginPath();
+      ctx.moveTo(X + u * 2 * w0, top);
+      ctx.lineTo(X + u * 2 * w1, bot);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+    ellipse(ctx, X, top + 0.3, w0 + 0.6, 0.9, 'rgba(255,255,255,0.95)');
+    if (rock) {
+      stone(ctx, X + 0.8, rock[0], rock[1], rock[1] * 0.85, false);
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI + (i / 6) * Math.PI;
+        const s = 0.5 + 0.35 * Math.sin(t * 8 + i * 1.9);
+        ellipse(ctx, X + 0.8 + Math.cos(a) * rock[1] * 1.1, rock[0] - rock[1] * 0.4 + Math.sin(a) * rock[1] * 0.5, s, s, 'rgba(255,255,255,0.9)');
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const u = (t * 0.5 + i * 0.137) % 1;
+      const px = X - w1 * 1.3 + ((i * 29) % 10) / 10 * w1 * 2.6 + Math.sin(t + i) * 1.5;
+      ctx.globalAlpha = (1 - u) * 0.6;
+      ellipse(ctx, px, bot - 1 - u * 10, 1.4 + u * 2.6, 1.1 + u * 2, '#ffffff');
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) {
+      const s = 1.3 + 0.5 * Math.sin(t * 6 + i * 2.1);
+      ellipse(ctx, X - w1 - 2 + i * ((w1 * 2 + 4) / 8), bot + Math.sin(t * 4 + i) * 0.5, s * 1.4, s * 0.8, 'rgba(255,255,255,0.92)');
+    }
+    ctx.restore();
+  }
+  G.vec = { layer, lin, blob, ellipse, crown, trunk, branch, pine, leaf, fern, tuft, flower, stone, range, fall };
+
+  (function buildMountains() {
+    const [c, x] = layer(LW);
+    range(x, [[262, 70, 34], [318, 64, 34], [366, 72, 30], [20, 72, 30]], 114, '#9aa6d8', '#c8d6ee', '#f4f8ff');
+    range(x, [[44, 74, 26], [86, 46, 30], [120, 40, 49], [156, 42, 32], [196, 66, 26], [262, 82, 30], [318, 76, 30], [366, 83, 26]], 114, '#7c8cc8', '#b6c8e8', '#ffffff');
     J.mtn = c;
   })();
 
@@ -424,6 +478,18 @@
     J.fore = c;
   })();
   J.blades = () => false;
+  J.drawFar = function (ctx, od) {
+    fall(ctx, od, WFX, WF_TOP, 123, 4, 6.5, [106, 2.6]);
+    ctx.save();
+    ctx.setTransform(K, 0, 0, K, od * K, 0);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.sin(G.time * 2.2 + i * 1.7);
+      if (a < 0.5) continue;
+      ctx.globalAlpha = (a - 0.5) * 1.6;
+      ellipse(ctx, (i * 41) % LW, 126 + ((i * 5) % 11), 1.6, 0.35, '#ffffff');
+    }
+    ctx.restore();
+  };
 
   // Soft gradient sun (device pixels: the sky ctx has no transform).
   G.drawSunModern = function (ctx, sun) {
