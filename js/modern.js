@@ -337,44 +337,87 @@
   const hillTop = (x) => 96 + 6 * Math.sin(x * 0.07) + 4 * Math.sin(x * 0.19 + 2) + 2 * Math.sin(x * 0.5);
 
   function range(x, peaks, base, top, bottom, snowTint) {
+      const seed = peaks[0][0];
+      const prof = (px, qx, qy, hw) => {
+        const t = Math.hypot((px - qx) / hw, 0.07);
+        return qy + (base - qy) * (1 - Math.pow(Math.max(0, 1 - t), 1.7)) - (base - qy) * 0.07 * 0.6;
+      };
       const yAt = (px) => {
         let y = base + 20;
-        for (const [qx, qy, hw] of peaks) y = Math.min(y, qy + Math.abs(px - qx) * ((base - qy) / hw));
-        return y + (vnoise(px / 3, peaks[0][0]) - 0.5) * 2.4;
+        for (const [qx, qy, hw] of peaks) y = Math.min(y, prof(px, qx, qy, hw));
+        return y + (vnoise(px / 9, seed) - 0.5) * 2.2 + (vnoise(px / 2.5, seed + 3) - 0.5) * 0.7;
       };
+      const sil = new Path2D();
+      sil.moveTo(0, base + 20);
+      for (let px = 0; px <= LW; px += 0.75) sil.lineTo(px, yAt(px));
+      sil.lineTo(LW, base + 20);
+      sil.closePath();
       x.save();
-      x.beginPath();
-      x.moveTo(0, base + 20);
-      for (let px = 0; px <= LW; px += 1.5) x.lineTo(px, yAt(px));
-      x.lineTo(LW, base + 20);
-      x.closePath();
       x.fillStyle = lin(x, 0, 30, 0, base, [[0, top], [1, bottom]]);
-      x.fill();
-      x.clip();
-      for (const [qx, qy, hw] of peaks) {
+      x.fill(sil);
+      x.clip(sil);
+      const order = peaks.slice().sort((a, b) => a[1] - b[1]);
+      for (const [qx, qy, hw] of order) {
         const H = base - qy;
-        x.fillStyle = snowTint;
-        x.beginPath();
-        x.moveTo(qx - hw * 0.5, qy + H * 0.5);
-        for (let i = 0; i <= 10; i++) {
-          const u = i / 10;
-          x.lineTo(qx - hw * 0.5 + u * hw, qy + H * (0.42 + 0.1 * Math.sin(u * 17 + qx)) + (u % 0.2 < 0.1 ? 2 : -1));
+        const sy = yAt(qx);
+        const light = x.createRadialGradient(qx - hw * 0.35, sy + H * 0.25, 1, qx - hw * 0.35, sy + H * 0.25, hw * 0.9);
+        light.addColorStop(0, 'rgba(255,255,255,0.22)');
+        light.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = light;
+        x.fillRect(qx - hw * 1.3, sy, hw * 1.4, H + 10);
+        const snowB = sy + H * (0.3 + 0.06 * Math.sin(qx));
+        const snow = new Path2D();
+        snow.moveTo(qx - hw, sy - 8);
+        snow.lineTo(qx + hw, sy - 8);
+        const n = 7;
+        let prev = [qx + hw * 0.62, snowB - H * 0.06];
+        snow.lineTo(prev[0], prev[1]);
+        for (let i = n - 1; i >= 0; i--) {
+          const u = i / n - 0.5;
+          const px = qx + u * hw * 1.24;
+          const drip = (i % 2 ? 1 : -0.4) * H * (0.07 + 0.05 * vnoise(i * 1.7, qx));
+          const py = snowB + drip - Math.abs(u) * H * 0.12;
+          snow.quadraticCurveTo((prev[0] + px) / 2, Math.max(prev[1], py) + H * 0.03, px, py);
+          prev = [px, py];
         }
-        x.lineTo(qx + hw * 0.5, qy - 5);
-        x.lineTo(qx - hw * 0.5, qy - 5);
-        x.closePath();
-        x.fill();
-        x.fillStyle = 'rgba(40,50,110,0.28)';
-        x.beginPath();
-        x.moveTo(qx, qy - 2);
-        x.quadraticCurveTo(qx + hw * 0.25, qy + H * 0.5, qx + hw * 0.1, base + 2);
-        x.lineTo(qx + hw * 1.2, base + 2);
-        x.closePath();
-        x.fill();
+        snow.closePath();
+        x.save();
+        x.clip(snow);
+        x.fillStyle = lin(x, 0, sy, 0, snowB + H * 0.1, [[0, '#ffffff'], [0.7, snowTint], [1, '#dce8f8']]);
+        x.fillRect(qx - hw * 1.2, sy - 8, hw * 2.4, H * 0.6 + 8);
+        x.restore();
+        const sh = new Path2D();
+        sh.moveTo(qx, sy - 1);
+        sh.bezierCurveTo(qx + hw * 0.05, sy + H * 0.3, qx + hw * 0.28, sy + H * 0.55, qx + hw * 0.22, base + 4);
+        sh.lineTo(qx + hw * 1.3, base + 4);
+        sh.lineTo(qx + hw * 1.3, sy - 6);
+        sh.closePath();
+        x.fillStyle = lin(x, qx, 0, qx + hw, 0, [[0, 'rgba(36,44,110,0.42)'], [1, 'rgba(36,44,110,0.18)']]);
+        x.fill(sh);
+        x.strokeStyle = 'rgba(255,255,255,0.35)';
+        x.lineWidth = 0.35;
+        for (let k = 0; k < 3; k++) {
+          const ox = -hw * (0.15 + k * 0.17);
+          x.beginPath();
+          x.moveTo(qx + ox * 0.25, sy + H * (0.12 + k * 0.08));
+          x.quadraticCurveTo(qx + ox * 0.8, sy + H * 0.45, qx + ox * 1.05, sy + H * (0.75 + k * 0.05));
+          x.stroke();
+        }
+        x.strokeStyle = 'rgba(30,36,90,0.22)';
+        for (let k = 0; k < 2; k++) {
+          const ox = hw * (0.35 + k * 0.25);
+          x.beginPath();
+          x.moveTo(qx + ox * 0.3, sy + H * (0.2 + k * 0.1));
+          x.quadraticCurveTo(qx + ox * 0.75, sy + H * 0.5, qx + ox, sy + H * 0.85);
+          x.stroke();
+        }
       }
       x.fillStyle = lin(x, 0, base - 40, 0, base, [[0, 'rgba(190,214,236,0)'], [1, 'rgba(190,214,236,0.85)']]);
       x.fillRect(0, base - 40, LW, 60);
       x.restore();
+      x.strokeStyle = 'rgba(255,255,255,0.35)';
+      x.lineWidth = 0.4;
+      x.stroke(sil);
   }
   // Animated vector waterfall. ctx is in device pixels; od is the layer offset in game units.
   function fall(ctx, od, X, top, bot, w0, w1, rock) {
