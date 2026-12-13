@@ -4,7 +4,7 @@
   const G = window.Game;
   if (!G.modern || !G.vec) return;
   const { K, LW, rng, vnoise } = G.gfx;
-  const { layer, lin, ellipse, crown, trunk, branch, pine, leaf, tuft, flower, stone, boulder, range, fall } = G.vec;
+  const { layer, lin, ellipse, crown, trunk, branch, pine, leaf, tuft, flower, stone, boulder, rockSlope, range, fall } = G.vec;
   const W = G.W;
   const L = G.light;
   const TAU = Math.PI * 2;
@@ -43,34 +43,18 @@
     const r = rng(41);
     x.save();
     x.beginPath();
-    x.moveTo(0, 130);
-    for (let px = 0; px <= LW; px += 1) x.lineTo(px, Math.min(130, cliffTop(px)));
-    x.lineTo(LW, 130);
-    x.closePath();
-    x.fillStyle = '#3a3d42';
-    x.fill();
+    x.rect(0, 0, LW, 130);
     x.clip();
-    const rocks = [];
-    let row = 0;
-    for (let y = 12; y < 132; row++) {
-      const base = 5 + (y - 12) * 0.035;
-      let px = -6 + (row % 2) * base * 0.7 + r() * 3;
-      while (px < LW + 6) {
-        const rx = base + r() * 3.5;
-        const ry = rx * (0.62 + r() * 0.15);
-        const top = cliffTop(px);
-        const cy = Math.max(y + (r() - 0.5) * 2, top + ry * 0.55);
-        const nearFall = Math.abs(px - WFX) < 6 + rx * 0.35 && cy > WF_TOP - 3;
-        if (!nearFall && top < 200 && cy < 134) rocks.push([px, cy, rx, ry]);
-        px += rx * (1.35 + r() * 0.35);
-      }
-      y += base + 1.5;
-    }
-    rocks.sort((a, b) => a[1] - b[1]);
-    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.45);
-    // Shade behind the falls, toward the waterline, and near the falls' sides.
-    x.fillStyle = lin(x, WFX - 10, 0, WFX + 10, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.7)'], [0.7, 'rgba(20,24,28,0.7)'], [1, 'rgba(20,24,28,0)']]);
-    x.fillRect(WFX - 10, WF_TOP, 20, 52);
+    rockSlope(x, {
+      r, seed: 7, x0: 0, x1: LW, y0: 14, bottom: 130, top: cliffTop,
+      minR: 3.5, maxR: 15, tries: 2600, bushes: 220,
+      grow: (py) => 0.6 + 0.6 * Math.max(0, py - 14) / 116,
+      skip: (px, py, rx) => Math.abs(px - WFX) < 6 + rx * 0.5 && py > WF_TOP - 4,
+      afterFill: () => {
+        x.fillStyle = lin(x, WFX - 10, 0, WFX + 10, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.7)'], [0.7, 'rgba(20,24,28,0.7)'], [1, 'rgba(20,24,28,0)']]);
+        x.fillRect(WFX - 10, WF_TOP, 20, 52);
+      },
+    });
     x.fillStyle = lin(x, 0, 100, 0, 130, [[0, 'rgba(20,40,30,0)'], [1, 'rgba(20,40,30,0.5)']]);
     x.fillRect(0, 100, LW, 30);
     x.restore();

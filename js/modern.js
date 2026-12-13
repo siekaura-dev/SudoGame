@@ -252,6 +252,78 @@
     c.stroke(p);
   }
 
+  function rockSlope(c, o) {
+    const r = o.r;
+    const topAt = (px) => Math.min(o.bottom, o.top(px));
+    c.save();
+    c.beginPath();
+    c.moveTo(o.x0, o.bottom);
+    for (let px = o.x0; px <= o.x1; px += 1) c.lineTo(px, topAt(px) + 1);
+    c.lineTo(o.x1, o.bottom);
+    c.closePath();
+    c.fillStyle = lin(c, 0, o.y0, 0, o.bottom, [[0, '#7ccc58'], [0.5, '#4fa444'], [1, '#2c6e36']]);
+    c.fill();
+    c.clip();
+    for (let i = 0; i < (o.x1 - o.x0) * 0.9; i++) {
+      const px = o.x0 + r() * (o.x1 - o.x0);
+      const py = topAt(px) + r() * (o.bottom - topAt(px));
+      ellipse(c, px, py, 2 + r() * 4, 1 + r() * 2, r() < 0.5 ? 'rgba(30,80,30,0.25)' : 'rgba(150,215,100,0.22)');
+    }
+    for (let i = 0; i < (o.x1 - o.x0) * 0.8; i++) {
+      const px = o.x0 + r() * (o.x1 - o.x0);
+      const py = topAt(px) + 2 + r() * (o.bottom - topAt(px));
+      tuft(c, px, py, 1.4 + r() * 1.6, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+    }
+    c.restore();
+    if (o.afterFill) o.afterFill();
+    const rocks = [];
+    const fits = (px, py, rx, ry) => {
+      for (const q of rocks) {
+        const dx = (px - q[0]) / (rx + q[2]);
+        const dy = (py - q[1]) / (ry + q[3]);
+        if (dx * dx + dy * dy < 0.36) return false;
+      }
+      return true;
+    };
+    for (let i = 0; i < o.tries; i++) {
+      const px = o.x0 + r() * (o.x1 - o.x0);
+      const t = o.top(px);
+      if (t > o.bottom - 2) continue;
+      let py = t + Math.pow(r(), 0.8) * (o.bottom - t);
+      const g = o.grow(py);
+      const big = r() < 0.12;
+      const rx = (big ? o.maxR * (0.8 + r() * 0.3) : o.minR + (o.maxR - o.minR) * Math.pow(r(), 1.8)) * g;
+      const ry = rx * (0.5 + r() * 0.35);
+      py = Math.max(py, t + ry * 0.5);
+      if (py > o.bottom + ry * 0.3) continue;
+      if (o.skip && o.skip(px, py, rx)) continue;
+      if (r() > 0.25 + 1.1 * vnoise(px / 16 + o.seed, py / 12)) continue;
+      if (!fits(px, py, rx, ry)) continue;
+      rocks.push([px, py, rx, ry]);
+      if (rx > o.maxR * 0.6 * g) {
+        for (let k = 0; k < 2; k++) {
+          const sx = px + (r() < 0.5 ? -1 : 1) * rx * (0.8 + r() * 0.4);
+          const sr = rx * (0.25 + r() * 0.2);
+          const sy = py + ry * (0.35 + r() * 0.4);
+          if (!(o.skip && o.skip(sx, sy, sr))) rocks.push([sx, sy, sr, sr * 0.7]);
+        }
+      }
+    }
+    rocks.sort((a, b) => a[1] + a[3] - (b[1] + b[3]));
+    for (const [px, py, rx, ry] of rocks) boulder(c, px, py, rx, ry, r, r() < 0.4);
+    const covered = (px, py) => rocks.some((q) => ((px - q[0]) / q[2]) ** 2 + ((py - q[1]) / q[3]) ** 2 < 0.7);
+    for (let i = 0; i < o.bushes; i++) {
+      const px = o.x0 + r() * (o.x1 - o.x0);
+      const t = o.top(px);
+      if (t > o.bottom - 3) continue;
+      const py = t + 3 + r() * (o.bottom - t - 3);
+      if (covered(px, py) || (o.skip && o.skip(px, py, 3))) continue;
+      const s = (1.6 + r() * 2.2) * o.grow(py);
+      crown(c, px, py, s, r, r() < 0.5 ? 'mid' : 'far');
+      for (let k = 0; k < 2; k++) tuft(c, px + (r() - 0.5) * s * 2, py + s * 0.6, 1.5 + r() * 1.5, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+    }
+  }
+
   const J = G.scenes.jungle;
   const WFX = 118;
   const WF_TOP = 88;
@@ -356,7 +428,7 @@
     }
     ctx.restore();
   }
-  G.vec = { layer, lin, blob, ellipse, crown, trunk, branch, pine, leaf, fern, tuft, flower, stone, boulder, range, fall };
+  G.vec = { layer, lin, blob, ellipse, crown, trunk, branch, pine, leaf, fern, tuft, flower, stone, boulder, rockSlope, range, fall };
 
   (function buildMountains() {
     const [c, x] = layer(LW);
@@ -385,33 +457,18 @@
     }
     x.save();
     x.beginPath();
-    x.moveTo(JCL.x0, 124);
-    for (let px = JCL.x0; px <= JCL.x1; px += 1) x.lineTo(px, cliffTop(px));
-    x.lineTo(JCL.x1, 124);
-    x.closePath();
-    x.fillStyle = '#34373c';
-    x.fill();
-    x.fillStyle = lin(x, WFX - 7, 0, WFX + 7, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.75)'], [0.7, 'rgba(20,24,28,0.75)'], [1, 'rgba(20,24,28,0)']]);
-    x.fillRect(WFX - 7, WF_TOP, 14, 40);
-    x.restore();
-    x.save();
-    x.beginPath();
     x.rect(JCL.x0 - 8, 60, JCL.x1 - JCL.x0 + 16, 64);
     x.clip();
-    const rocks = [];
-    let row = 0;
-    for (let y = 86; y < 130; y += 6.5, row++) {
-      let px = JCL.x0 - 2 + (row % 2) * 4 + r() * 3;
-      while (px < JCL.x1 + 2) {
-        const rx = 5 + r() * 3.5 + (y - 86) * 0.07;
-        const ry = rx * (0.62 + r() * 0.15);
-        const cy = Math.max(y + (r() - 0.5) * 2, cliffTop(px) + ry * 0.55);
-        if (Math.abs(px - WFX) > 5 + rx * 0.3) rocks.push([px, cy, rx, ry]);
-        px += rx * (1.35 + r() * 0.35);
-      }
-    }
-    rocks.sort((a, b) => a[1] - b[1]);
-    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.45);
+    rockSlope(x, {
+      r, seed: 3, x0: JCL.x0, x1: JCL.x1, y0: 84, bottom: 124, top: cliffTop,
+      minR: 3.5, maxR: 12, tries: 900, bushes: 70,
+      grow: (py) => 0.75 + 0.45 * Math.max(0, py - 84) / 40,
+      skip: (px, py, rx) => Math.abs(px - WFX) < 5 + rx * 0.5 && py > WF_TOP - 4,
+      afterFill: () => {
+        x.fillStyle = lin(x, WFX - 7, 0, WFX + 7, 0, [[0, 'rgba(20,24,28,0)'], [0.3, 'rgba(20,24,28,0.75)'], [0.7, 'rgba(20,24,28,0.75)'], [1, 'rgba(20,24,28,0)']]);
+        x.fillRect(WFX - 7, WF_TOP, 14, 40);
+      },
+    });
     x.fillStyle = lin(x, 0, 110, 0, 124, [[0, 'rgba(20,40,30,0)'], [1, 'rgba(20,40,30,0.4)']]);
     x.fillRect(JCL.x0 - 8, 110, JCL.x1 - JCL.x0 + 16, 14);
     x.restore();
