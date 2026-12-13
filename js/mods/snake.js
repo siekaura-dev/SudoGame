@@ -112,7 +112,7 @@ Game.mod({
     function stone(ctx, x, y) {
       if (V) {
         ctx.save();
-        ctx.setTransform(K, 0, 0, K, 0, 0);
+        ctx.scale(K, K);
         V.stone(ctx, x, y, 2.3, 1.9, false);
         ctx.restore();
         return;

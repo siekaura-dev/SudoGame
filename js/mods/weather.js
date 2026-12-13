@@ -82,7 +82,32 @@ Game.mod({
       }
     }
 
+    function drawVec(ctx) {
+      const V = G.vec;
+      ctx.save();
+      ctx.scale(G.K, G.K);
+      for (const p of puddles) {
+        if (p.level < 0.05 || !vis(p)) continue;
+        const rx = Math.max(0.8, (p.w / 2) * p.level);
+        const ry = Math.max(0.4, 3.3 * p.level);
+        V.ellipse(ctx, p.x, PY + 0.6, rx + 1, ry + 0.6, 'rgba(40,25,10,0.35)');
+        V.ellipse(ctx, p.x, PY, rx, ry, V.lin(ctx, 0, PY - ry, 0, PY + ry, [[0, '#8cc8ec'], [0.5, '#4a90c4'], [1, '#2f6d9c']]));
+        V.ellipse(ctx, p.x - rx * 0.25, PY - ry * 0.4, rx * 0.4, ry * 0.22, 'rgba(255,255,255,0.55)');
+      }
+      ctx.strokeStyle = '#e6f5ff';
+      ctx.lineWidth = 0.4;
+      for (const r of ripples) {
+        const rad = (0.2 + r.t) * 8;
+        ctx.globalAlpha = Math.max(0, 1 - r.t / 0.9) * 0.9;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, rad, rad * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     G.on('ground', (ctx) => {
+      if (G.vec) return drawVec(ctx);
       const K = G.K;
       for (const p of puddles) {
         if (p.level < 0.05 || !vis(p)) continue;
@@ -116,6 +141,21 @@ Game.mod({
       const K = G.K;
       ctx.fillStyle = 'rgba(20,30,60,' + 0.28 * level + ')';
       ctx.fillRect(0, 0, G.SW, G.SH);
+      if (G.vec) {
+        ctx.save();
+        ctx.scale(K, K);
+        ctx.strokeStyle = 'rgba(210,230,255,' + 0.7 * level + ')';
+        ctx.lineWidth = 0.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (const d of drops) {
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - 0.8, d.y + 5);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = 'rgba(200,225,255,' + 0.8 * level + ')';
       for (const d of drops) ctx.fillRect(Math.round(d.x * K), Math.round(d.y * K), G.Q, Math.round(5 * K));
     });

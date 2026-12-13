@@ -78,6 +78,10 @@ Game.mod({
       ctx.textBaseline = 'top';
       for (const z of zs) {
         const u = z.t / 2.4;
+        if (G.vec) {
+          G.vec.sleepZ(ctx, z.x + u * 14 + Math.sin(z.t * 3) * 2, z.y - u * 26, z.big, Math.min(1, (1 - u) * 1.6));
+          continue;
+        }
         ctx.globalAlpha = Math.min(1, (1 - u) * 1.6);
         ctx.font = (z.big ? 16 : 8) * G.Q + 'px "Press Start 2P", monospace';
         const x = Math.round((z.x + u * 14 + Math.sin(z.t * 3) * 2) * K);

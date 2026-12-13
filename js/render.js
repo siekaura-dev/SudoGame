@@ -27,6 +27,7 @@
   const SMOOTH = MODERN || flag('smooth');
   G.modern = MODERN;
   G.smooth = SMOOTH;
+  const MD = (G.modernDraw = {});
   const SW = Math.round(W * K);
   const SH = Math.round(H * K);
   const LW = W + 60;
@@ -1199,6 +1200,10 @@
       b.x += b.v * G.dt;
       if (b.x > W + 6) b.x = -6;
       const y = b.y + Math.sin(G.time * 1.3 + b.p) * 4;
+      if (MD.bird) {
+        MD.bird(ctx, b.x, y, G.time * 4 + b.p);
+        continue;
+      }
       const up = Math.floor(G.time * 4 + b.p) % 2;
       const pts = up ? [[-2, -1], [-1, 0], [0, 0], [1, 0], [2, -1]] : [[-2, 0], [-1, -1], [0, 0], [1, -1], [2, 0]];
       for (const [dx, dy] of pts) R(ctx, '#2b2b3a', b.x + dx, y + dy, 1, 1);
@@ -1228,6 +1233,10 @@
       for (const s of stars) {
         const tw = 0.6 + 0.4 * Math.sin(G.time * 2.5 + s.p);
         ctx.globalAlpha = sa * tw;
+        if (MD.star) {
+          MD.star(ctx, s, tw);
+          continue;
+        }
         R(ctx, '#ffffff', s.x, s.y, s.b ? 1.6 : 1, s.b ? 1.6 : 1);
         if (s.b && tw > 0.85) {
           R(ctx, '#ffffff', s.x - 1, s.y + 0.3, 1, 0.6);
@@ -1251,7 +1260,8 @@
       disc(ctx, sun.x - 2, sun.y - 2, 4, warm > 0.6 ? '#fffbd0' : '#ffd28a');
     }
     const mo = L.moon;
-    if (mo.y < 160 && L.night > 0.05) {
+    if (mo.y < 160 && L.night > 0.05 && MD.moon) MD.moon(ctx, mo, Math.min(1, L.night * 1.5));
+    else if (mo.y < 160 && L.night > 0.05) {
       ctx.globalAlpha = Math.min(1, L.night * 1.5);
       for (const [r, a] of [[22, 0.08], [17, 0.12]]) {
         ctx.globalAlpha = a * Math.min(1, L.night * 1.5);
@@ -1301,6 +1311,10 @@
   function drawButterflies(ctx) {
     if (L.daylight < 0.4) return;
     for (const f of flies) {
+      if (MD.butterfly) {
+        MD.butterfly(ctx, f);
+        continue;
+      }
       const up = Math.floor(G.time * (f.caught ? 12 : 7) + f.p) % 2;
       R(ctx, f.c, f.x - 2, f.y - (up ? 1 : 0), 2, 2);
       R(ctx, f.c, f.x + 1, f.y - (up ? 1 : 0), 2, 2);
@@ -1318,6 +1332,10 @@
       const y = f.cy + Math.sin(G.time * 0.9 + f.p * 1.3) * 7;
       const fl = Math.max(0, Math.sin(G.time * 2.2 + f.p));
       if (fl < 0.05) continue;
+      if (MD.firefly) {
+        MD.firefly(ctx, x, y, a * fl);
+        continue;
+      }
       ctx.globalAlpha = a * fl * 0.22;
       disc(ctx, x, y, 3.2, '#c8ff60');
       ctx.globalAlpha = a * fl;
@@ -1336,6 +1354,10 @@
         l.x = 215 + Math.random() * 70;
       }
       const x = l.x + Math.sin(G.time * 1.6 + l.ph) * 6;
+      if (MD.leaf) {
+        MD.leaf(ctx, x, l.y, l.ph);
+        continue;
+      }
       R(ctx, l.ph % 2 ? '#a6e27f' : '#e6c040', x, l.y, 2, 1);
       R(ctx, '#2a9a45', x + 1, l.y + 1, 1, 1);
     }
@@ -1430,6 +1452,10 @@
   function drawFx(ctx) {
     for (const p of G.fx.list) {
       ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.5);
+      if (MD.particle) {
+        MD.particle(ctx, p);
+        continue;
+      }
       ctx.fillStyle = p.c;
       const x = Math.round(p.x * K);
       const y = Math.round(p.y * K);
@@ -1473,6 +1499,7 @@
   function drawBubble(ctx) {
     const b = G.bubble;
     if (!b || G.time > b.until) return;
+    if (MD.bubble) return MD.bubble(ctx, b);
     ctx.save();
     ctx.scale(Q, Q);
     const K = 2;

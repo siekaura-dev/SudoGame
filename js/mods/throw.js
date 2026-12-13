@@ -60,6 +60,18 @@ Game.mod({
 
     G.on('front', (ctx) => {
       if (!B.active) return;
+      if (G.vec) {
+        const p = pos();
+        const s = (1 - 0.55 * p.u) * 1.4;
+        ctx.save();
+        ctx.scale(G.K, G.K);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.u * Math.PI * 2 * 4 * m.facing);
+        ctx.scale(s, s);
+        G.vec.banana(ctx, -3, -5);
+        ctx.restore();
+        return;
+      }
       if (!bananaC) {
         const spr = G.sprites.banana;
         bananaC = document.createElement('canvas');

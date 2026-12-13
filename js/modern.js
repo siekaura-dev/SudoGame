@@ -701,6 +701,10 @@
     }
     if (o.sprites) {
       for (const [n, sx, sy] of o.sprites) {
+        if (n === 'banana') {
+          banana(c, sx, sy);
+          continue;
+        }
         if (!G.sprites[n]) continue;
         const im = spriteImg(n);
         c.drawImage(im, sx, sy, im.width, im.height);
@@ -753,4 +757,215 @@
     ctx.restore();
   };
 
+  // ---- Small things: birds, butterflies, stars, moon, fireflies, leaves, particles, speech bubble ----
+  const MD = G.modernDraw;
+  const unit = (ctx) => ctx.scale(K, K);
+
+  MD.bird = (ctx, x, y, ph) => {
+    const f = Math.sin(ph * Math.PI * 0.5);
+    ctx.save();
+    unit(ctx);
+    ctx.strokeStyle = '#2b2b3a';
+    ctx.lineWidth = 0.7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 3, y - 1.2 * f);
+    ctx.quadraticCurveTo(x - 1.4, y - 1.6 * f - 0.4, x, y);
+    ctx.quadraticCurveTo(x + 1.4, y - 1.6 * f - 0.4, x + 3, y - 1.2 * f);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  MD.butterfly = (ctx, b) => {
+    const flap = Math.abs(Math.sin(G.time * (b.caught ? 24 : 13) + b.p));
+    const w = 0.35 + 0.65 * flap;
+    ctx.save();
+    unit(ctx);
+    ctx.translate(b.x, b.y);
+    for (const s of [-1, 1]) {
+      ellipse(ctx, s * 1.4 * w, -0.8, 1.6 * w, 1.3, b.c, s * 0.5);
+      ellipse(ctx, s * 1.1 * w, 0.9, 1.1 * w, 0.85, b.c, -s * 0.4);
+      ellipse(ctx, s * 1.5 * w, -1, 0.5 * w, 0.4, 'rgba(255,255,255,0.7)');
+    }
+    ellipse(ctx, 0, 0.2, 0.35, 1.4, '#2b1a10');
+    ctx.strokeStyle = '#2b1a10';
+    ctx.lineWidth = 0.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -1.1);
+    ctx.lineTo(-0.7, -2.2);
+    ctx.moveTo(0, -1.1);
+    ctx.lineTo(0.7, -2.2);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  MD.star = (ctx, s, tw) => {
+    ctx.save();
+    unit(ctx);
+    const r = s.b ? 0.75 : 0.45;
+    ellipse(ctx, s.x, s.y, r, r, '#ffffff');
+    if (s.b) {
+      ctx.globalAlpha *= 0.5 * tw;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.25;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 2.2 * tw, s.y);
+      ctx.lineTo(s.x + 2.2 * tw, s.y);
+      ctx.moveTo(s.x, s.y - 2.2 * tw);
+      ctx.lineTo(s.x, s.y + 2.2 * tw);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  MD.moon = (ctx, mo, a) => {
+    ctx.save();
+    unit(ctx);
+    ctx.globalAlpha = a;
+    const halo = ctx.createRadialGradient(mo.x, mo.y, 6, mo.x, mo.y, 26);
+    halo.addColorStop(0, 'rgba(200,220,255,0.35)');
+    halo.addColorStop(1, 'rgba(200,220,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(mo.x, mo.y, 26, 0, TAU);
+    ctx.fill();
+    const g = ctx.createRadialGradient(mo.x - 3, mo.y - 3, 1, mo.x, mo.y, 10);
+    g.addColorStop(0, '#fffef4');
+    g.addColorStop(0.7, '#f1eedc');
+    g.addColorStop(1, '#d8d4bc');
+    ellipse(ctx, mo.x, mo.y, 10, 10, g);
+    for (const [dx, dy, r] of [[-3, -2, 2], [2, 3, 2.2], [-1, 4.5, 1.1], [3.5, -4, 1.2], [-5, 2, 1]]) {
+      ellipse(ctx, mo.x + dx, mo.y + dy, r, r, 'rgba(170,165,140,0.35)');
+      ellipse(ctx, mo.x + dx + 0.3, mo.y + dy + 0.3, r * 0.7, r * 0.7, 'rgba(255,255,240,0.25)');
+    }
+    ctx.restore();
+  };
+
+  MD.firefly = (ctx, x, y, a) => {
+    ctx.save();
+    unit(ctx);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 3.6);
+    g.addColorStop(0, 'rgba(240,255,170,' + a + ')');
+    g.addColorStop(0.3, 'rgba(200,255,96,' + a * 0.4 + ')');
+    g.addColorStop(1, 'rgba(200,255,96,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  MD.leaf = (ctx, x, y, ph) => {
+    ctx.save();
+    unit(ctx);
+    leaf(ctx, x, y, Math.sin(G.time * 2 + ph) * 1.2 + ph, 2.6, 1.1, ph % 2 ? '#a6e27f' : '#e6c040', '#2a7a34');
+    ctx.restore();
+  };
+
+  MD.particle = (ctx, p) => {
+    ctx.save();
+    unit(ctx);
+    ctx.fillStyle = p.c;
+    if (p.kind === 'spark') {
+      const r = p.life > p.max * 0.4 ? 1.8 : 1;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const rr2 = k % 2 ? r * 0.3 : r;
+        const a = (k / 8) * TAU;
+        ctx.lineTo(p.x + 0.5 + Math.cos(a) * rr2, p.y + 0.5 + Math.sin(a) * rr2);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const r = Math.max(0.35, p.s * 0.55);
+      ctx.beginPath();
+      ctx.arc(p.x + r, p.y + r, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const BUBBLE_FONT = '600 5px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  MD.bubble = (ctx, b) => {
+    ctx.save();
+    unit(ctx);
+    ctx.font = BUBBLE_FONT;
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(b.t).width;
+    const w = tw + 7;
+    const h = 8.5;
+    const x = G.clamp(m.x - w / 2, 2, W - w - 2);
+    const top = m.loc === 'hang' ? m.y - 5 : m.y - (46 / 1.5) * (1 - 0.28 * m.depth);
+    const y = Math.max(2, top - h - 4);
+    const tx = G.clamp(m.x, x + 4, x + w - 4);
+    const shape = () => {
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y);
+      ctx.arcTo(x + w, y, x + w, y + h, 3);
+      ctx.arcTo(x + w, y + h, x, y + h, 3);
+      ctx.lineTo(tx + 1.8, y + h);
+      ctx.lineTo(tx - 0.4, y + h + 2.6);
+      ctx.lineTo(tx - 1.6, y + h);
+      ctx.arcTo(x, y + h, x, y, 3);
+      ctx.arcTo(x, y, x + w, y, 3);
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.translate(0.5, 0.7);
+    shape();
+    ctx.fillStyle = 'rgba(20,10,5,0.25)';
+    ctx.fill();
+    ctx.restore();
+    shape();
+    ctx.fillStyle = lin(ctx, 0, y, 0, y + h, [[0, '#ffffff'], [1, '#eef4fa']]);
+    ctx.fill();
+    ctx.strokeStyle = '#3a2a1c';
+    ctx.lineWidth = 0.45;
+    ctx.stroke();
+    ctx.fillStyle = '#2a1a10';
+    ctx.fillText(b.t, x + 3.5, y + h / 2 + 0.2);
+    ctx.restore();
+  };
+
+  // Vector banana in the 6x10 box the pixel sprite used.
+  function banana(c, x, y) {
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.moveTo(5, 1);
+    c.quadraticCurveTo(7.2, 6, 1, 9.6);
+    c.quadraticCurveTo(4.2, 5.4, 4.2, 1.2);
+    c.closePath();
+    c.fillStyle = lin(c, 2, 0, 7, 0, [[0, '#fff27a'], [0.55, '#ffd23a'], [1, '#d89a1a']]);
+    c.fill();
+    c.strokeStyle = '#7a4a10';
+    c.lineWidth = 0.35;
+    c.stroke();
+    c.strokeStyle = '#5a8a2a';
+    c.lineWidth = 0.9;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(4.6, 1.1);
+    c.lineTo(5.4, 0.2);
+    c.stroke();
+    ellipse(c, 1, 9.6, 0.5, 0.4, '#4a3010');
+    c.restore();
+  }
+  G.vec.banana = banana;
+
+  const SLEEP_FONT = 'bold {s}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  G.vec.sleepZ = (ctx, x, y, big, a) => {
+    ctx.save();
+    unit(ctx);
+    ctx.globalAlpha = a;
+    ctx.font = SLEEP_FONT.replace('{s}', big ? 9 : 5.5);
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = big ? 1.2 : 0.8;
+    ctx.strokeStyle = 'rgba(40,50,90,0.8)';
+    ctx.lineJoin = 'round';
+    ctx.strokeText('Z', x, y);
+    ctx.fillStyle = '#eef4ff';
+    ctx.fillText('Z', x, y);
+    ctx.restore();
+  };
 })();
