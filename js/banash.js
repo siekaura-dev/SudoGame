@@ -170,22 +170,12 @@
   const HANG_FROM_HANDS = { vinehang: 1 };
 
   // Climbing: the body pitches up by CLIMB_PITCH so the leaning spine stands on the trunk (the lean itself is unchanged), the head is turned back by CLIMB_HEAD so it looks up,
-  // and hands and feet grab the trunk's near edge. Grip points are in a game-aligned frame in rig units, placed on
-  // the trunk surface by gripX(). A limb holds still on the bark as the body rises, then lets go and reaches up again.
+  // and hands and feet grab the trunk's near edge. Grip points are in a game-aligned frame in rig units, where
+  // x = GRIP_X is the trunk surface. A limb holds still on the bark as the body rises, then lets go and reaches up again.
   const CLIMB_PITCH = -1.0;
   const CLIMB_HEAD = 0.45;
-  const CLIMB_ORIGIN = [9, -8];
-  const PALM = 2.25;
-  // The trunk's near edge in game units from the monkey at height y; the trunk tapers from wb at the base to wt at the top.
-  function trunkEdge(y) {
-    const T = G.TREE;
-    const wb = T.w + 3;
-    const wt = T.w - 2;
-    const t = G.clamp((y - 40) / (G.GROUND - 40), 0, 1);
-    return (T.x - m.x) * m.facing - (wt + (wb - wt) * t) / 2;
-  }
-  // Grip x in the climb frame for a limb whose grip sits at climb-frame height qy.
-  const gripX = (qy) => (trunkEdge(m.y + CLIMB_ORIGIN[1] + qy * K_RIG) - PALM - CLIMB_ORIGIN[0]) / K_RIG;
+  const CLIMB_ORIGIN = [7, -8];
+  const GRIP_X = -5;
   const CLIMB_STEP = 10;
   const toLocal = (q) => {
     const c = Math.cos(-CLIMB_PITCH);
@@ -194,13 +184,9 @@
   };
   function grab(u, base, span) {
     const f = ((u % 1) + 1) % 1;
-    if (f < 0.75) {
-      const qy = base - span / 2 + (span * f) / 0.75;
-      return [gripX(qy), qy];
-    }
+    if (f < 0.75) return [GRIP_X, base - span / 2 + (span * f) / 0.75];
     const s = (f - 0.75) / 0.25;
-    const qy = base + span / 2 - span * s;
-    return [gripX(qy) - 8 * Math.sin(Math.PI * s), qy];
+    return [GRIP_X - 8 * Math.sin(Math.PI * s), base + span / 2 - span * s];
   }
   // Rotation that turns a hand or foot so its palm or sole faces the trunk with fingers or toes up.
   const GRIP_ROT = -Math.PI / 2 - CLIMB_PITCH;
