@@ -154,21 +154,30 @@
   // Walk phase follows distance travelled so feet do not slide. One gait cycle covers STRIDE game units.
   const STRIDE = 25;
   let dist = 0;
+  let climbDist = 0;
   let lastX = m.x;
+  let lastY = m.y;
   G.on('update', () => {
     dist += Math.abs(m.x - lastX);
+    climbDist += lastY - m.y;
     lastX = m.x;
+    lastY = m.y;
   });
 
   // A raised hand goes forward and up in front of the chin, the highest the leaning body can reach without covering the face.
   const raised = (a, front) => (front ? [98 + a[0] * 2, -70 + a[1] * 2] : [86 + a[0] * 2, -64 + a[1] * 2]);
-  const GAIT = { walk: 1, run: 1 };
-  const HANG_FROM_HANDS = { vinehang: 1, climb: 1 };
+  const GAIT = { walk: 1, run: 1, climb: 1 };
+  const HANG_FROM_HANDS = { vinehang: 1 };
+  // Climbing turns Banash a quarter turn so the head points up the trunk and the hands and feet grip its side.
+  // TRUNK_GAP moves the grip line onto the trunk's near edge; CLIMB_UP keeps the lowest part above the ground.
+  const TRUNK_GAP = 3;
+  const CLIMB_UP = 22;
 
   function drawBanash(ctx, o) {
+    const climbing = m.pose === 'climb';
     const moving = !!GAIT[m.pose];
     const amp = moving ? 1 : 0;
-    const w = moving ? (dist / STRIDE) * TAU : G.time * 1.5;
+    const w = climbing ? (climbDist / STRIDE) * TAU : moving ? (dist / STRIDE) * TAU : G.time * 1.5;
     const af = o.armF || [0, 0, 0];
     const ab = o.armB || [0, 0, 0];
     const lf = o.legF || [0, 0];
@@ -243,6 +252,10 @@
     };
 
     ctx.save();
+    if (climbing) {
+      ctx.translate(TRUNK_GAP, -CLIMB_UP);
+      ctx.rotate(-Math.PI / 2);
+    }
     ctx.scale(K_RIG, K_RIG);
     ctx.translate(-OX + lift[0], lift[1]);
     ctx.lineJoin = 'round';
