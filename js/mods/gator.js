@@ -11,7 +11,7 @@ Game.mod({
     const A = { state: 'hidden', t: 0, h: 0, open: 0, x: 200, y: 152, bump: 0, nextAuto: 0 };
     const ST = { active: false, t: 0, dur: 0.5, x0: 0, y0: 0, x1: 0, y1: 0, held: null };
     const rings = [];
-    const C = { line: '#1c2e16', dark: '#2f4c24', mid: '#4f7a34', light: '#86a850', belly: '#d2c98e', mouth: '#b8404a', throat: '#6a1e28', tongue: '#e57a80', eye: '#f2d23a' };
+    const C = { line: '#1c2e16', dark: '#2f4c24', mid: '#4f7a34', light: '#86a850', belly: '#d2c98e', mouth: '#b8404a', throat: '#6a1e28', eye: '#f2d23a' };
     // Jaw angles in radians when fully open, and how far the head lifts out of the water as the jaws open.
     const UPPER_OPEN = 0.5;
     const LOWER_OPEN = 0.2;
@@ -78,12 +78,6 @@ Game.mod({
       }
     }
 
-    const rotAbout = (p, c, a) => {
-      const s = Math.sin(a);
-      const k = Math.cos(a);
-      return [c[0] + (p[0] - c[0]) * k - (p[1] - c[1]) * s, c[1] + (p[0] - c[0]) * s + (p[1] - c[1]) * k];
-    };
-
     function drawBody(ctx) {
       const hinge = [-5, -0.4];
       const ua = -UPPER_OPEN * A.open;
@@ -99,24 +93,17 @@ Game.mod({
         poly(ctx, [[x - 0.7, 0], [x - 0.2, -hgt + 0.7], [x + 0.3, 0]], C.light);
       }
 
-      // Mouth interior between the jaws.
-      const upTip = rotAbout([19.5, 0.2], hinge, ua);
-      const loTip = rotAbout([18, 0.6], hinge, la);
-      poly(ctx, [hinge, upTip, loTip], C.mouth);
-      ctx.save();
-      ctx.translate(hinge[0], hinge[1]);
-      ctx.rotate(la);
-      ellipse(ctx, 7, 0.2, 8, 1.1, C.tongue);
-      ctx.restore();
-      ellipse(ctx, hinge[0] + 1.5, hinge[1] + 0.2, 2.2, 1.2 + A.open, C.throat);
+      // The gap between the open jaws stays empty so the water shows through. Only the hinge corner is dark.
+      ellipse(ctx, hinge[0] + 0.6, hinge[1], 1.4, 0.6 + A.open * 1.2, C.throat);
 
-      // Lower jaw.
+      // Lower jaw, with a pink gum strip and teeth along its top edge.
       ctx.save();
       ctx.translate(hinge[0], hinge[1]);
       ctx.rotate(la);
       ctx.translate(-hinge[0], -hinge[1]);
-      teeth(ctx, 1, 16.5, -0.6, -1.3);
+      poly(ctx, [[-6, -2], [15.5, -1.8], [16.5, -0.8], [-6, -0.8]], C.mouth);
       poly(ctx, [[-7, -1], [16, -0.8], [18.5, 0.3], [16.5, 1.8], [-6, 3.2]], C.belly, true);
+      teeth(ctx, 1, 16.5, -1.7, -1.3);
       ctx.restore();
 
       // Back of the head with the eye bump. It does not rotate with the jaw.
@@ -150,7 +137,8 @@ Game.mod({
       ctx.translate(hinge[0], hinge[1]);
       ctx.rotate(ua);
       ctx.translate(-hinge[0], -hinge[1]);
-      teeth(ctx, -1, 17.5, 0.1, 1.4);
+      teeth(ctx, -1, 17.5, 1.3, 1.4);
+      poly(ctx, [[-5, 0.2], [18.2, 0.2], [17.2, 1.4], [-4.5, 1.6]], C.mouth);
       const sg = ctx.createLinearGradient(0, -4.5, 0, 0.5);
       sg.addColorStop(0, C.light);
       sg.addColorStop(1, C.mid);
