@@ -370,10 +370,4 @@
   S.drawNear = function (ctx) {
     ctx.drawImage(treeC, 0, 0);
   };
-
-  // The trunk base and roots reach below the walking line, so the tree stands in front of a monkey on the ground.
-  // The lower tree overlay (base, trunk and low limb) is drawn again over the monkey while it walks past, not while climbing.
-  S.drawOverMonkey = function (ctx) {
-    if (G.monkey.loc === 'ground' && G.monkey.pose !== 'climb') ctx.drawImage(treeC, 0, 0);
-  };
 })();
