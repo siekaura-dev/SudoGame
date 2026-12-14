@@ -153,12 +153,16 @@
 
   // Walk phase follows distance travelled so feet do not slide. One gait cycle covers STRIDE game units.
   const STRIDE = 25;
+  const DEPTH_STEP = 3;
   let dist = 0;
   let climbDist = 0;
   let lastX = m.x;
   let lastY = m.y;
   G.on('update', () => {
     dist += Math.abs(m.x - lastX);
+    // Walking into or out of the distance between scenes only changes y, so count that as walking too.
+    // A small step in y covers more ground in depth, hence the factor.
+    if (GAIT[m.pose]) dist += Math.abs(m.y - lastY) * DEPTH_STEP;
     climbDist += lastY - m.y;
     lastX = m.x;
     lastY = m.y;
