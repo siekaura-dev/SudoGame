@@ -213,8 +213,14 @@
   // Rotation that turns a hand or foot so its palm or sole faces the trunk with fingers or toes up.
   const GRIP_ROT = -Math.PI / 2 - CLIMB_PITCH;
 
+  // In the water the body is clipped 10 game units above the feet, which puts the leaning mouth on the surface.
+  // Swimming lifts Banash by SWIM_UP game units and tips the chin up so the face stays above the water.
+  const SWIM_UP = 6;
+  const SWIM_HEAD = -0.15;
+
   function drawBanash(ctx, o) {
     const climbing = m.pose === 'climb';
+    const swimming = m.loc === 'water';
     const moving = !!GAIT[m.pose];
     const amp = moving ? 1 : 0;
     const w = moving ? (dist / STRIDE) * TAU : G.time * 1.5;
@@ -321,6 +327,7 @@
       ctx.translate(CLIMB_ORIGIN[0], CLIMB_ORIGIN[1]);
       ctx.rotate(CLIMB_PITCH);
     }
+    if (swimming) ctx.translate(0, -SWIM_UP);
     ctx.scale(K_RIG, K_RIG);
     ctx.translate(-OX + lift[0], lift[1]);
     ctx.lineJoin = 'round';
@@ -364,7 +371,7 @@
 
     const neck = rotPt([hip[0] + 10, hip[1] - 62], hip, spineAngle);
     const bobY = Math.sin(w * 2 - 0.7) * 2.5 * (moving ? 1 : 0.4);
-    const tilt = Math.sin(w * 2 - 0.5) * 0.04 - 0.08 + (climbing ? CLIMB_HEAD : 0);
+    const tilt = Math.sin(w * 2 - 0.5) * 0.04 - 0.08 + (climbing ? CLIMB_HEAD : 0) + (swimming ? SWIM_HEAD : 0);
     ctx.save();
     ctx.translate(neck[0] - 10 + shoulderSwayX * 0.8, neck[1] + 128 + bobY + (o.hy || 0) / K_RIG);
     ctx.translate(12, -130);
