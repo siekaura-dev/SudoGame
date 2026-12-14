@@ -5,7 +5,10 @@ const COUNT = Number(process.env.COUNT) || Infinity;
 const MIN_PAUSE = Number(process.env.MIN_PAUSE) || 2;
 const MAX_PAUSE = Number(process.env.MAX_PAUSE) || 6;
 const TIME_COMMANDS = ['morning', 'noon', 'sunset', 'night', 'freeze-time', 'resume-time'];
-const SKIP = new Set(['help', ...TIME_COMMANDS, ...(process.env.SKIP || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+const SKIP = new Set(['help', 'go-lake', 'go-jungle', ...TIME_COMMANDS, ...(process.env.SKIP || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+const SWITCH = process.env.SWITCH !== undefined ? Number(process.env.SWITCH) : 0.15;
+const ONLY_IN = { snake: 'jungle', chase: 'jungle', gator: 'lake', swim: 'lake', dive: 'lake' };
+const TRAVEL = { jungle: 'go-lake', lake: 'go-jungle' };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -34,7 +37,18 @@ async function main() {
   const { commands } = await call('GET', '/api/commands');
   const pool = commands.filter((c) => c.example && !SKIP.has(c.id));
   if (!pool.length) throw new Error('No commands to choose from');
-  console.log(`Using ${pool.length} commands from ${API}. Press Ctrl+C to stop.`);
+  const byId = new Map(commands.map((c) => [c.id, c]));
+  console.log(`Using ${pool.length} commands from ${API}: ${pool.map((c) => c.id).join(', ')}. Press Ctrl+C to stop.`);
+  const choose = async () => {
+    let scene = null;
+    try {
+      scene = (await call('GET', '/api/state')).state.scene;
+    } catch {}
+    const travel = byId.get(TRAVEL[scene]);
+    if (travel && travel.example && Math.random() < SWITCH) return travel;
+    const here = pool.filter((c) => !ONLY_IN[c.id] || !scene || ONLY_IN[c.id] === scene);
+    return pick(here.length ? here : pool);
+  };
   let stop = false;
   process.on('SIGINT', () => {
     stop = true;
@@ -42,7 +56,7 @@ async function main() {
     process.exit(0);
   });
   for (let n = 1; n <= COUNT && !stop; n++) {
-    const c = pick(pool);
+    const c = await choose();
     try {
       const r = await call('POST', '/api/command', { text: c.example });
       console.log(`${new Date().toLocaleTimeString()}  #${n}  ${c.example}${r.ok ? '' : '  (not understood)'}`);
