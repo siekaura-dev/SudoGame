@@ -904,7 +904,8 @@
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.imageSmoothingEnabled = false;
-    drawRig(ctx, o);
+    if (G.drawBanash) G.drawBanash(ctx, o);
+    else drawRig(ctx, o);
     ctx.restore();
   };
 
