@@ -617,6 +617,23 @@
     J.scene = c;
   })();
 
+  // The trunk base and roots reach below the walking line, so the tree stands in front of a monkey on the ground.
+  // This copy of the lower trunk is drawn over the monkey while it walks past (not while climbing).
+  // It starts below the knothole so the hole stays visible.
+  const [trunkFrontC, tfx] = layer(W);
+  (function buildTrunkFront() {
+    tfx.save();
+    tfx.beginPath();
+    tfx.rect(0, 115, W, 85);
+    tfx.clip();
+    for (const [ex, ey, w] of [[T.x - 15, 152, 4], [T.x + 16, 152, 4], [T.x - 8, 153, 3], [T.x + 9, 153, 3]]) branch(tfx, [[T.x + (ex < T.x ? -2 : 2), 140], [T.x + (ex - T.x) * 0.45, 148], [ex, ey]], w, 0.8, ['#8a6038', '#4a3020']);
+    trunk(tfx, T.x, 153, 40, T.w + 3, T.w - 2, 0);
+    tfx.restore();
+  })();
+  J.drawOverMonkey = function (ctx) {
+    if (m.loc === 'ground' && m.pose !== 'climb') ctx.drawImage(trunkFrontC, 0, 0);
+  };
+
   (function buildFore() {
     const [c, x] = layer(LW);
     for (const [cx, cy, s] of [[6, 178, 1], [LW - 8, 176, 1], [100, 184, 0.8], [210, 186, 0.8]]) {

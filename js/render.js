@@ -1559,6 +1559,7 @@
     for (const fn of G.hooks.ground) fn(wx);
     if (S.drawNear) S.drawNear(wx);
     G.drawMonkey(wx);
+    if (S.drawOverMonkey) S.drawOverMonkey(wx);
     drawFx(wx);
     wx.drawImage(S.fore, off(k.fore), 0);
     const bo = off(k.fore);
