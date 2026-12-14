@@ -333,7 +333,7 @@ Game.mod({
         ST.held = () => ({ x: m.x + m.facing * 5.5, y: m.y - 3 });
         yield* g.wait(0.35, 'crouch');
         m.pose = 'stonewind';
-        ST.held = () => ({ x: m.x - m.facing * 4, y: m.y - 26 });
+        ST.held = () => (g.throwHand && g.throwHand('stonewind')) || { x: m.x - m.facing * 4, y: m.y - 26 };
         yield* g.tween(0.45, (u) => {
           m.squash = 0.18 * u;
         });
@@ -341,8 +341,9 @@ Game.mod({
         ST.held = null;
         if (g.audio) g.audio.play('whoosh');
         const hp = head();
-        ST.x0 = m.x + m.facing * 6;
-        ST.y0 = m.y - 24;
+        const th = g.throwHand && g.throwHand('stonethrow');
+        ST.x0 = th ? th.x : m.x + m.facing * 6;
+        ST.y0 = th ? th.y : m.y - 24;
         ST.x1 = hp.x;
         ST.y1 = hp.y - 1;
         ST.dur = Math.max(0.4, Math.abs(ST.x1 - ST.x0) / 110);

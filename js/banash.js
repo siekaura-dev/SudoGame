@@ -167,7 +167,29 @@
   // A raised hand goes forward and up in front of the chin, the highest the leaning body can reach without covering the face.
   const raised = (a, front) => (front ? [98 + a[0] * 2, -70 + a[1] * 2] : [86 + a[0] * 2, -64 + a[1] * 2]);
   const GAIT = { walk: 1, run: 1 };
+  // Overhand throw. The leaning body cannot lift a hand above the head, so the wind-up cocks the arm up behind
+  // the head (drawn behind it) and the release swings it forward and up with the elbow slightly bent.
+  // The throwing shoulder is lifted by `lift` rig units; it is hidden behind the head, so only the raised forearm shows.
+  const WINDUP = { hand: [6, -190], lift: 62, behind: true };
+  const RELEASE = { hand: [94, -114], behind: false };
+  const THROW_ARM = { windup: WINDUP, stonewind: WINDUP, throw: RELEASE, stonethrow: RELEASE };
   const HANG_FROM_HANDS = { vinehang: 1 };
+  // A raised front arm bends up at the shoulder and the elbow: the shoulder sits under the chin, the upper arm angles
+  // up and forward, and the forearm rises in front of the face so the hand ends beside the eyes.
+  // A raised back arm lifts its shoulder behind the head and bends up above it.
+  // These poses keep the forward reach because the hand must stay at the mouth, in the water or on a grip.
+  const KEEP_FORWARD = { eat: 1, swim: 1, hang: 1, vinehang: 1, climb: 1 };
+  const RAISE_SHOULDER = [45, -60];
+  const RAISE_HAND = [90, -104];
+  const UP_LIFT = 62;
+  // Pulls a hand target in so the arm never locks straight (total arm length is 72).
+  function reachUp(sh, t) {
+    const dx = t[0] - sh[0];
+    const dy = t[1] - sh[1];
+    const d = Math.hypot(dx, dy);
+    const k = d > 64 ? 64 / d : 1;
+    return [sh[0] + dx * k, sh[1] + dy * k];
+  }
 
   // Climbing: the body pitches up by CLIMB_PITCH so the leaning spine stands on the trunk (the lean itself is unchanged), the head is turned back by CLIMB_HEAD so it looks up,
   // and hands and feet grab the trunk's near edge. Grip points are in a game-aligned frame in rig units, where
@@ -238,6 +260,24 @@
       fB = [-26 + lb[0] * R, Math.min(-4, -4 + lb[1] * R)];
       hF = af[2] ? raised(af, true) : [34 + af[0] * R, Math.min(-8, -8 + af[1] * R)];
       hB = ab[2] ? raised(ab, false) : [26 + ab[0] * R, Math.min(-12, -12 + ab[1] * R)];
+    }
+    const hyR = (o.hy || 0) / K_RIG;
+    const throwArm = THROW_ARM[m.pose];
+    if (throwArm && throwArm.behind) {
+      shF[1] -= throwArm.lift;
+      hF = reachUp(shF, [throwArm.hand[0], throwArm.hand[1] + hyR]);
+    }
+    const upF = !moving && af[2] && !KEEP_FORWARD[m.pose] && !(throwArm && throwArm.behind);
+    const upB = !moving && ab[2] && !KEEP_FORWARD[m.pose];
+    if (upF) {
+      shF[0] = RAISE_SHOULDER[0];
+      shF[1] = RAISE_SHOULDER[1] + hyR;
+      const base = throwArm ? throwArm.hand : RAISE_HAND;
+      hF = reachUp(shF, [base[0] + af[0] * 3, base[1] + af[1] * 3 + hyR]);
+    }
+    if (upB) {
+      shB[1] -= UP_LIFT;
+      hB = reachUp(shB, [44 + ab[0] * 3, -164 + ab[1] * 3 + hyR]);
     }
     if (climbing) {
       const u = climbDist / CLIMB_STEP;
@@ -315,6 +355,11 @@
     ctx.restore();
 
     drawLimb(ctx, legF, C.fur, -1, true);
+    const armBehind = throwArm && throwArm.behind;
+    if (armBehind) {
+      drawLimb(ctx, armF, C.fur, 1, true);
+      drawHand(armF, C.cream, 0, Math.PI * 0.7);
+    }
     drawFoot(legF, C.cream, 0, 0);
 
     const neck = rotPt([hip[0] + 10, hip[1] - 62], hip, spineAngle);
@@ -385,8 +430,10 @@
     ctx.restore();
     ctx.restore();
 
-    drawLimb(ctx, armF, C.fur, 1, true);
-    drawHand(armF, C.cream, 0, Math.PI * 0.7);
+    if (!armBehind) {
+      drawLimb(ctx, armF, C.fur, 1, true);
+      drawHand(armF, C.cream, 0, Math.PI * 0.7);
+    }
     ctx.restore();
 
     // Props keep their offset from the old rig's front hand, re-anchored to Banash's front hand.
@@ -394,10 +441,19 @@
       const hand = toGame([armF.tip[0] + lift[0], armF.tip[1] + lift[1]]);
       const ref = oldHand(af, 6);
       for (const [n, sx, sy] of o.sprites) {
-        if (n === 'banana') G.vec.banana(ctx, hand[0] + sx - ref[0], hand[1] + sy - ref[1]);
+        if (n !== 'banana') continue;
+        if (throwArm) G.vec.banana(ctx, hand[0] - 3, hand[1] - 8);
+        else G.vec.banana(ctx, hand[0] + sx - ref[0], hand[1] + sy - ref[1]);
       }
     }
   }
 
   G.drawBanash = drawBanash;
+  // World position of the throwing hand for a throw pose, so mods can put the held prop or the launch point there.
+  G.throwHand = (pose) => {
+    const t = THROW_ARM[pose];
+    if (!t) return null;
+    const p = toGame(t.behind ? t.hand : reachUp(RAISE_SHOULDER, t.hand));
+    return { x: m.x + m.facing * p[0], y: m.y + p[1] };
+  };
 })();

@@ -121,8 +121,9 @@ Game.mod({
           m.squash = 0.2 - 0.3 * u;
         });
         const room = m.facing > 0 ? g.W - m.x : m.x;
-        B.x0 = m.x + m.facing * 6;
-        B.y0 = m.y - 24;
+        const th = g.throwHand && g.throwHand('throw');
+        B.x0 = th ? th.x : m.x + m.facing * 6;
+        B.y0 = th ? th.y : m.y - 24;
         B.dx = m.facing * Math.min(170, Math.max(90, room + 40));
         B.apex = Math.max(40, (B.y0 + B.yEnd) / 2 - 6);
         B.t = 0;
