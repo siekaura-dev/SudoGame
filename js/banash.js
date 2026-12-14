@@ -198,6 +198,35 @@
   const CLIMB_HEAD = 0.45;
   const CLIMB_ORIGIN = [7, -8];
   const GRIP_X = -5;
+  // Each scene's climbable trunk, matching its trunk() call: base y, top y, base width minus w, top width minus w, lean.
+  // The whole body slides sideways with height so the grip overlaps the trunk's near edge by GRIP_OVERLAP game units,
+  // the same as the tuned jungle climb. Scenes not listed keep the fixed placement.
+  const TRUNKS = {
+    jungle: { yb: 153, yt: 40, wb: 3, wt: -2, lean: 0 },
+    lake: { yb: 152, yt: 66, wb: 3, wt: -4, lean: -5 },
+  };
+  const GRIP_OVERLAP = 5;
+  const GRIP_HEIGHT = 18;
+  function trunkEdgeX(y) {
+    const T = G.TREE;
+    const tr = TRUNKS[G.scene];
+    if (!T || !tr) return null;
+    const wb = T.w + tr.wb;
+    const wt = T.w + tr.wt;
+    const side = -m.facing;
+    const y0 = tr.yb - 8;
+    const t = G.clamp((y0 - y) / (y0 - tr.yt), 0, 1);
+    const p0 = T.x + (side * wb) / 2;
+    const p1 = T.x + (side * wt) / 2 + tr.lean * 0.5;
+    const p2 = T.x + (side * wt) / 2 + tr.lean;
+    return (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * p1 + t * t * p2;
+  }
+  function climbShift() {
+    const edge = trunkEdgeX(m.y - GRIP_HEIGHT);
+    if (edge === null) return 0;
+    const palm = CLIMB_ORIGIN[0] + K_RIG * (GRIP_X + 9);
+    return (edge - m.x) * m.facing + GRIP_OVERLAP - palm;
+  }
   const CLIMB_STEP = 10;
   const toLocal = (q) => {
     const c = Math.cos(-CLIMB_PITCH);
@@ -324,7 +353,7 @@
 
     ctx.save();
     if (climbing) {
-      ctx.translate(CLIMB_ORIGIN[0], CLIMB_ORIGIN[1]);
+      ctx.translate(CLIMB_ORIGIN[0] + climbShift(), CLIMB_ORIGIN[1]);
       ctx.rotate(CLIMB_PITCH);
     }
     if (swimming) ctx.translate(0, -SWIM_UP);
