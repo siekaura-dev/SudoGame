@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monkey Jungle - Voice Control</title>
+<style>
+  @font-face { font-family: 'PressStart'; src: url('/assets/PressStart2P.ttf'); }
+  body { margin: 0; background: #14101f; color: #e8e0ff; font-family: 'PressStart', monospace; font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px; }
+  h1 { color: #ffd84a; font-size: 18px; margin: 0 0 14px; }
+  #status { padding: 8px 10px; border: 2px solid #3b2f5c; margin-bottom: 16px; line-height: 1.6; }
+  #status.ok { color: #7cf08a; }
+  #status.bad { color: #ff8a8a; }
+  #talk { display: block; width: 100%; padding: 28px 10px; font: inherit; font-size: 16px; color: #14101f; background: #ffd84a; border: 4px solid #a07a10; cursor: pointer; user-select: none; touch-action: none; }
+  #talk.on { background: #ff6a5a; border-color: #a02a20; color: #fff; }
+  #talk:disabled { background: #555; border-color: #333; color: #999; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 12px 0; line-height: 1.6; }
+  #heard { min-height: 3em; padding: 10px; background: #0b0814; border: 2px solid #3b2f5c; line-height: 1.6; color: #fff; }
+  form { display: flex; gap: 8px; margin: 14px 0; }
+  input[type=text] { flex: 1; font: inherit; padding: 8px; background: #0b0814; color: #fff; border: 2px solid #3b2f5c; }
+  button { font: inherit; font-size: 10px; padding: 6px 8px; background: #2a2045; color: #ffd84a; border: 2px solid #4a3a78; cursor: pointer; }
+  #hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+  h2 { font-size: 12px; color: #b8a8e8; margin: 18px 0 6px; }
+  #log { list-style: none; padding: 0; margin: 0; line-height: 1.7; font-size: 10px; }
+  #log .ok { color: #7cf08a; }
+  #log .bad { color: #ff8a8a; }
+  .tip { color: #8a7ab8; font-size: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MONKEY JUNGLE VOICE</h1>
+  <div id="status">Connecting...</div>
+  <button id="talk" type="button">Hold to talk</button>
+  <div class="row"><label><input type="checkbox" id="handsfree"> Hands-free (send every phrase)</label></div>
+  <div id="heard">Hold the button or the space bar and say a command, e.g. "climb the tree and do a somersault".</div>
+  <form id="typedform"><input type="text" id="typed" placeholder="or type a command..." autocomplete="off"><button type="submit">Send</button></form>
+  <h2>Things you can say</h2>
+  <div id="hints"></div>
+  <h2>History</h2>
+  <ul id="log"></ul>
+  <p class="tip">Speech is turned into text by the browser (Chrome sends audio to Google's speech service). Only the text is sent to the game server.</p>
+</main>
+<script src="/js/voice/fixups.js"></script>
+<script src="/js/voice/voice.js"></script>
+</body>
+</html>
