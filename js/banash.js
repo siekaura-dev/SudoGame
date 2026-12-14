@@ -246,6 +246,9 @@
   // Swimming lifts Banash by SWIM_UP game units and tips the chin up so the face stays above the water.
   const SWIM_UP = 6;
   const SWIM_HEAD = -0.15;
+  // On the ground Banash is drawn GROUND_DROP game units lower so his feet sit in front of the tree trunk bases.
+  const GROUND_DROP = 6;
+  const groundDrop = () => (m.loc === 'ground' && m.pose !== 'climb' ? GROUND_DROP * (1 - (m.depth || 0)) : 0);
 
   function drawBanash(ctx, o) {
     const climbing = m.pose === 'climb';
@@ -357,6 +360,7 @@
       ctx.rotate(CLIMB_PITCH);
     }
     if (swimming) ctx.translate(0, -SWIM_UP);
+    ctx.translate(0, groundDrop());
     ctx.scale(K_RIG, K_RIG);
     ctx.translate(-OX + lift[0], lift[1]);
     ctx.lineJoin = 'round';
@@ -490,6 +494,6 @@
     const t = THROW_ARM[pose];
     if (!t) return null;
     const p = toGame(t.behind ? t.hand : reachUp(RAISE_SHOULDER, t.hand));
-    return { x: m.x + m.facing * p[0], y: m.y + p[1] };
+    return { x: m.x + m.facing * p[0], y: m.y + p[1] + groundDrop() };
   };
 })();
