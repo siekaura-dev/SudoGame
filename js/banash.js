@@ -166,18 +166,36 @@
 
   // A raised hand goes forward and up in front of the chin, the highest the leaning body can reach without covering the face.
   const raised = (a, front) => (front ? [98 + a[0] * 2, -70 + a[1] * 2] : [86 + a[0] * 2, -64 + a[1] * 2]);
-  const GAIT = { walk: 1, run: 1, climb: 1 };
+  const GAIT = { walk: 1, run: 1 };
   const HANG_FROM_HANDS = { vinehang: 1 };
-  // Climbing turns Banash a quarter turn so the head points up the trunk and the hands and feet grip its side.
-  // TRUNK_GAP moves the grip line onto the trunk's near edge; CLIMB_UP keeps the lowest part above the ground.
-  const TRUNK_GAP = 3;
-  const CLIMB_UP = 22;
+
+  // Climbing: the body pitches up by CLIMB_PITCH so the leaning spine stands on the trunk (the lean itself is unchanged), the head is turned back by CLIMB_HEAD so it looks up,
+  // and hands and feet grab the trunk's near edge. Grip points are in a game-aligned frame in rig units, where
+  // x = GRIP_X is the trunk surface. A limb holds still on the bark as the body rises, then lets go and reaches up again.
+  const CLIMB_PITCH = -1.0;
+  const CLIMB_HEAD = 0.45;
+  const CLIMB_ORIGIN = [2, -8];
+  const GRIP_X = -5;
+  const CLIMB_STEP = 10;
+  const toLocal = (q) => {
+    const c = Math.cos(-CLIMB_PITCH);
+    const s = Math.sin(-CLIMB_PITCH);
+    return [q[0] * c - q[1] * s + OX, q[0] * s + q[1] * c];
+  };
+  function grab(u, base, span) {
+    const f = ((u % 1) + 1) % 1;
+    if (f < 0.75) return [GRIP_X, base - span / 2 + (span * f) / 0.75];
+    const s = (f - 0.75) / 0.25;
+    return [GRIP_X - 8 * Math.sin(Math.PI * s), base + span / 2 - span * s];
+  }
+  // Rotation that turns a hand or foot so its palm or sole faces the trunk with fingers or toes up.
+  const GRIP_ROT = -Math.PI / 2 - CLIMB_PITCH;
 
   function drawBanash(ctx, o) {
     const climbing = m.pose === 'climb';
     const moving = !!GAIT[m.pose];
     const amp = moving ? 1 : 0;
-    const w = climbing ? (climbDist / STRIDE) * TAU : moving ? (dist / STRIDE) * TAU : G.time * 1.5;
+    const w = moving ? (dist / STRIDE) * TAU : G.time * 1.5;
     const af = o.armF || [0, 0, 0];
     const ab = o.armB || [0, 0, 0];
     const lf = o.legF || [0, 0];
@@ -221,6 +239,13 @@
       hF = af[2] ? raised(af, true) : [34 + af[0] * R, Math.min(-8, -8 + af[1] * R)];
       hB = ab[2] ? raised(ab, false) : [26 + ab[0] * R, Math.min(-12, -12 + ab[1] * R)];
     }
+    if (climbing) {
+      const u = climbDist / CLIMB_STEP;
+      hF = toLocal(grab(u, -60, 22));
+      hB = toLocal(grab(u + 0.5, -44, 22));
+      fF = toLocal(grab(u + 0.5, -2, 18));
+      fB = toLocal(grab(u, 8, 18));
+    }
 
     // Poses that hang from the hands move the body so the front hand sits on the old rig's grip point.
     let lift = [0, 0];
@@ -235,16 +260,16 @@
     const armF = solveLimb(shF, hF, BONES.upperArm, BONES.foreArm, 1);
 
     const drawFoot = (L, fill, baseY, off) => {
-      const fy = Math.min(baseY, L.tip[1]);
-      const rot = fy < baseY - 1 ? Math.cos(w + off) * 0.28 : 0;
+      const fy = climbing ? L.tip[1] : Math.min(baseY, L.tip[1]);
+      const rot = climbing ? GRIP_ROT : fy < baseY - 1 ? Math.cos(w + off) * 0.28 : 0;
       at(ctx, [L.tip[0], fy], rot, () => {
         paint(ctx, PARTS.foot, fill);
         line(ctx, PARTS.footToe, 2);
       });
     };
     const drawHand = (L, fill, baseY, off) => {
-      const hy = Math.min(baseY, L.tip[1]);
-      const rot = hy < baseY - 1 ? Math.cos(w + off) * 0.35 : 0;
+      const hy = climbing ? L.tip[1] : Math.min(baseY, L.tip[1]);
+      const rot = climbing ? GRIP_ROT : hy < baseY - 1 ? Math.cos(w + off) * 0.35 : 0;
       at(ctx, [L.tip[0], hy], rot, () => {
         paint(ctx, PARTS.handGround, fill);
         line(ctx, PARTS.handKnuckle, 2);
@@ -253,8 +278,8 @@
 
     ctx.save();
     if (climbing) {
-      ctx.translate(TRUNK_GAP, -CLIMB_UP);
-      ctx.rotate(-Math.PI / 2);
+      ctx.translate(CLIMB_ORIGIN[0], CLIMB_ORIGIN[1]);
+      ctx.rotate(CLIMB_PITCH);
     }
     ctx.scale(K_RIG, K_RIG);
     ctx.translate(-OX + lift[0], lift[1]);
@@ -294,7 +319,7 @@
 
     const neck = rotPt([hip[0] + 10, hip[1] - 62], hip, spineAngle);
     const bobY = Math.sin(w * 2 - 0.7) * 2.5 * (moving ? 1 : 0.4);
-    const tilt = Math.sin(w * 2 - 0.5) * 0.04 - 0.08;
+    const tilt = Math.sin(w * 2 - 0.5) * 0.04 - 0.08 + (climbing ? CLIMB_HEAD : 0);
     ctx.save();
     ctx.translate(neck[0] - 10 + shoulderSwayX * 0.8, neck[1] + 128 + bobY + (o.hy || 0) / K_RIG);
     ctx.translate(12, -130);
