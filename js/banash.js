@@ -6,7 +6,7 @@
   if (!G.modern) return;
   const m = G.monkey;
   const TAU = Math.PI * 2;
-  const K_RIG = 0.25;
+  const K_RIG = 0.19;
   const OX = 10;
 
   const C = {
