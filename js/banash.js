@@ -246,6 +246,13 @@
   // Swimming lifts Banash by SWIM_UP game units and tips the chin up so the face stays above the water.
   const SWIM_UP = 6;
   const SWIM_HEAD = -0.15;
+  // Tail hang. modern.js flips the rig upside down (y' = 11 - y, in units of 1/1.5 game units). Banash then
+  // turns about the hip so the spine hangs straight down, and the tail runs from the hip up to the branch and
+  // wraps around it. HANG_UP pulls him up toward the branch, in rig units.
+  const HANG_UP = 40;
+  const BRANCH_MID = 2.5;
+  const BRANCH_R = 2.2;
+  const worldToRigY = (wy) => (11 + 1.5 * (m.y - wy)) / K_RIG - HANG_UP;
   // On the ground Banash is drawn GROUND_DROP game units lower so his feet sit in front of the tree trunk bases.
   const GROUND_DROP = 6;
   const groundDrop = () => (m.loc === 'ground' && m.pose !== 'climb' ? GROUND_DROP * (1 - (m.depth || 0)) : 0);
@@ -317,6 +324,17 @@
       shB[1] -= UP_LIFT;
       hB = reachUp(shB, [44 + ab[0] * 3, -164 + ab[1] * 3 + hyR]);
     }
+    // Hang targets are given in the hanging frame (spine straight up from the hip) and turned back into rig space,
+    // since the whole body is drawn rotated by -spineAngle about the hip. Arms dangle past the head, legs fold up.
+    const hanging = !!o.hang;
+    if (hanging) {
+      const sw = af[0] * 6;
+      const toRigFrame = (v) => rotPt([hip[0] + v[0], hip[1] + v[1]], hip, spineAngle);
+      hF = toRigFrame([52 + sw, -110]);
+      hB = toRigFrame([14 - sw, -122]);
+      fF = toRigFrame([26, 22]);
+      fB = toRigFrame([14, 28]);
+    }
     if (climbing) {
       const u = climbDist / CLIMB_STEP;
       hF = toLocal(grab(u, -60, 22));
@@ -338,7 +356,7 @@
     const armF = solveLimb(shF, hF, BONES.upperArm, BONES.foreArm, 1);
 
     const drawFoot = (L, fill, baseY, off) => {
-      const fy = climbing ? L.tip[1] : Math.min(baseY, L.tip[1]);
+      const fy = climbing || hanging ? L.tip[1] : Math.min(baseY, L.tip[1]);
       const rot = climbing ? GRIP_ROT : fy < baseY - 1 ? Math.cos(w + off) * 0.28 : 0;
       at(ctx, [L.tip[0], fy], rot, () => {
         paint(ctx, PARTS.foot, fill);
@@ -346,7 +364,7 @@
       });
     };
     const drawHand = (L, fill, baseY, off) => {
-      const hy = climbing ? L.tip[1] : Math.min(baseY, L.tip[1]);
+      const hy = climbing || hanging ? L.tip[1] : Math.min(baseY, L.tip[1]);
       const rot = climbing ? GRIP_ROT : hy < baseY - 1 ? Math.cos(w + off) * 0.35 : 0;
       at(ctx, [L.tip[0], hy], rot, () => {
         paint(ctx, PARTS.handGround, fill);
@@ -366,7 +384,24 @@
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    if (!o.noTail) {
+    if (hanging) {
+      ctx.translate(0, HANG_UP);
+      // The tail rises from the hip to the underside of the branch, then loops once around it.
+      const bx = hip[0] - 6;
+      const by = worldToRigY(G.TREE.branchY + BRANCH_MID);
+      const r = BRANCH_R * 1.5 / K_RIG;
+      const tail = new Path2D();
+      tail.moveTo(hip[0] + 4, hip[1] + 6);
+      tail.bezierCurveTo(hip[0] - 14, hip[1] + 40, bx + 18, by - r * 2.2, bx + r * 0.9, by - r * 0.9);
+      tail.arc(bx, by, r * 1.15, -0.8, -0.8 + Math.PI * 1.7, false);
+      line(ctx, tail, 16);
+      line(ctx, tail, 10, C.fur);
+      ctx.translate(hip[0], hip[1]);
+      ctx.rotate(-spineAngle);
+      ctx.translate(-hip[0], -hip[1]);
+    }
+
+    if (!o.noTail && !hanging) {
       ctx.save();
       ctx.translate(hip[0], hip[1]);
       ctx.rotate(spineAngle * 0.45);
