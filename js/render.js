@@ -1560,6 +1560,7 @@
     if (S.drawNear) S.drawNear(wx);
     G.drawMonkey(wx);
     drawFx(wx);
+    if (S.drawOver) S.drawOver(wx, offD(k.far));
     wx.drawImage(S.fore, off(k.fore), 0);
     const bo = off(k.fore);
     const bladeOk = S.blades || (() => true);

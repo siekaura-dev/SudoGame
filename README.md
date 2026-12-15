@@ -89,3 +89,22 @@ The world has separate scenes (`G.scenes`, current one in `G.scene`). Each scene
 `g.moves.toScene(id)` walks the monkey up the trail into the distance (shrinking with `m.depth`), zooms and fades, swaps the scene, and walks it forward into the new one at normal size. Commands that need a specific scene call it first.
 
 The lake scene lives in `js/scenes/lake.js` (art) and `js/mods/lake.js` (commands): `go to the lake`, `go back to the jungle`, `swim in the lake`, `dive from the tree`. While swimming the monkey's location is `water`; `g.moves.leaveWater()` brings it back to shore, and `toGround`/`toTree` call it automatically.
+
+`g.moves.goScene(id)` finds the route through the scenes' exits (jungle, lake, waterfall) and calls `toScene` for each step, so `go to the waterfall` from the jungle passes through the lake. A scene can also define `drawOver(ctx)`, which is drawn after the monkey and before the foreground layer.
+
+The waterfall scene lives in `js/modern-falls.js` (art, animated water, the see-through curtain) and `js/mods/falls.js` (commands). It is reached from the lake by the new path at the left. Every command below walks to the waterfall first if the monkey is elsewhere, and ends with the monkey back on the bank.
+
+| Command | What happens |
+|---|---|
+| `go to the waterfall` | Walks there, through the lake if needed. |
+| `cross the stepping stones` | Hops out to the rock under the falls and back. Sometimes slips into the pool. |
+| `take a shower under the waterfall` | Stands under the water, then shakes off. |
+| `go behind the waterfall` | Climbs the rock steps, walks along the ledge behind the water into the cave. |
+| `look for treasure` | Opens the chest in the cave and eats the golden banana. |
+| `shout in the cave` | Shouts and listens to the echo. |
+| `dive off the cliff` | Climbs the tall rock and dives into the pool. |
+| `slide down the rocks` | Climbs the wet slab and slides into the pool. |
+| `chase the rainbow` | Daytime only. Leaps for the rainbow and splashes in. |
+| `go fishing` | Stands on a stone and tries to catch a fish. |
+
+`swim in the pool` works there too. While the monkey is on the stones, the ledge or the climbing rock its location is `tree`, so no ground shadow is drawn and `m.y` is where its feet are. `G.wallEdge` set to an x makes the climb pose grip a vertical rock face at that x instead of a tree trunk.

@@ -208,10 +208,12 @@
   const TRUNKS = {
     jungle: { yb: 153, yt: 40, wb: 3, wt: -2, lean: 0 },
     lake: { yb: 152, yt: 66, wb: 3, wt: -4, lean: -5 },
+    falls: { yb: 152, yt: 66, wb: 3, wt: -4, lean: -5 },
   };
   const GRIP_OVERLAP = 5;
   const GRIP_HEIGHT = 18;
   function trunkEdgeX(y) {
+    if (G.wallEdge != null) return G.wallEdge;
     const T = G.TREE;
     const tr = TRUNKS[G.scene];
     if (!T || !tr) return null;

@@ -269,6 +269,25 @@
       m.depth = 0;
       m.loc = 'ground';
     },
+    *goScene(id) {
+      if (G.scene === id || !G.scenes[id]) return;
+      const prev = { [G.scene]: null };
+      const queue = [G.scene];
+      while (queue.length) {
+        const s = queue.shift();
+        if (s === id) break;
+        for (const n of Object.keys(G.scenes[s].exits || {})) {
+          if (!(n in prev) && G.scenes[n]) {
+            prev[n] = s;
+            queue.push(n);
+          }
+        }
+      }
+      if (!(id in prev)) return;
+      const path = [];
+      for (let s = id; s !== G.scene; s = prev[s]) path.unshift(s);
+      for (const s of path) yield* G.moves.toScene(s);
+    },
     *leaveWater() {
       if (m.loc !== 'water') return;
       const S = G.scenes[G.scene];

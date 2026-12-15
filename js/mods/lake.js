@@ -47,7 +47,7 @@ Game.mod({
 
     G.command({
       id: 'go-lake',
-      aliases: [/\b(go|walk|head|run|explore)\b.*\b(lake|waterfall|pond|mountains?)\b/, /\bbehind (the )?trees\b/, /\b(lake|waterfall)\b/, /\bgo (back|straight|away)\b.*\b(back|behind)\b/],
+      aliases: [/\b(go|walk|head|run|explore)\b.*\b(lake|pond|mountains?)\b/, /\bbehind (the )?trees\b/, /\blake\b/, /\bgo (back|straight|away)\b.*\b(back|behind)\b/],
       help: 'Walk back into the distance to the lake (changes the scene)',
       example: 'go to the lake',
       priority: 7,
@@ -56,7 +56,7 @@ Game.mod({
           g.say('We are here!');
           return;
         }
-        yield* g.moves.toScene('lake');
+        yield* g.moves.goScene('lake');
         g.say('Ooh! Big lake!');
       },
     });
@@ -72,19 +72,19 @@ Game.mod({
           g.say('Already here!');
           return;
         }
-        yield* g.moves.toScene('jungle');
+        yield* g.moves.goScene('jungle');
         g.say('Home!');
       },
     });
 
     G.command({
       id: 'swim',
-      aliases: [/\b(swim|paddle|bathe|splash in the (lake|water))\b/, /\bgo in the (lake|water)\b/, /\bjump in the (lake|water)\b/],
+      aliases: [/\b(swim|paddle|bathe|splash in the (lake|water|pool))\b/, /\bgo in the (lake|water|pool)\b/, /\bjump in the (lake|water|pool)\b/],
       help: 'Jump into the lake and swim around',
       example: 'swim in the lake',
       priority: 11,
       run: function* (g) {
-        if (g.scene !== 'lake') {
+        if (g.scene !== 'lake' && g.scene !== 'falls') {
           yield* g.moves.toScene('lake');
         }
         yield* g.moves.toGround();
