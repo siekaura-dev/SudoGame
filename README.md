@@ -97,14 +97,14 @@ The waterfall scene lives in `js/modern-falls.js` (art, animated water, the see-
 | Command | What happens |
 |---|---|
 | `go to the waterfall` | Walks there, through the lake if needed. |
-| `cross the stepping stones` | Hops out to the rock under the falls and back. Sometimes slips into the pool. |
+| `cross the rocks` | Walks out along the rocks to the base of the falls and back. Sometimes slips into the pool. |
 | `take a shower under the waterfall` | Stands under the water, then shakes off. |
 | `go behind the waterfall` | Climbs the rock steps, walks along the ledge behind the water into the cave. |
 | `look for treasure` | Opens the chest in the cave and eats the golden banana. |
 | `shout in the cave` | Shouts and listens to the echo. |
 | `dive off the cliff` | Climbs the tall rock and dives into the pool. |
-| `slide down the rocks` | Climbs the wet slab and slides into the pool. |
+| `slide down the rocks` | Climbs the big boulder with water running over it and slides down its face into the pool. |
 | `chase the rainbow` | Daytime only. Leaps for the rainbow and splashes in. |
 | `go fishing` | Stands on a stone and tries to catch a fish. |
 
-`swim in the pool` works there too. While the monkey is on the stones, the ledge or the climbing rock its location is `tree`, so no ground shadow is drawn and `m.y` is where its feet are. `G.wallEdge` set to an x makes the climb pose grip a vertical rock face at that x instead of a tree trunk.
+`swim in the pool` works there too. The scene has no tree (`tree: null`), so `climb the tree` and `hang from your tail` answer "No tree here" and the monkey sleeps on the rocks. The ground is a large platform of flat rocks, and the falls curtain a cave with a rocky arch. While the monkey is on the causeway, the ledge or the climbing rock its location is `rock`, so no ground shadow is drawn and `m.y` is where its feet are. `G.wallEdge` set to an x makes the climb pose grip a vertical rock face at that x instead of a tree trunk.

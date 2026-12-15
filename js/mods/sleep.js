@@ -28,8 +28,10 @@ Game.mod({
     };
 
     G.sleepLoop = function* () {
-      yield* G.moves.toTree();
-      m.facing = G.TREE.facing;
+      if (G.TREE) {
+        yield* G.moves.toTree();
+        m.facing = G.TREE.facing;
+      }
       G.sleeping = true;
       let zt = 0.6;
       let sn = 2;

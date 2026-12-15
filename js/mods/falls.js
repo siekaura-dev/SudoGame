@@ -1,6 +1,7 @@
-// The waterfall scene: stepping stones, a shower under the falls, a cave behind the water, a cliff dive, a rock slide,
-// a rainbow, fishing, a treasure chest and an echo. Every command walks to the waterfall first if the monkey is elsewhere.
-// Off the bank the monkey stands with loc 'tree', so no ground shadow is drawn and m.y is exactly where the feet are.
+// The waterfall scene: a rock platform in the lake, a rock causeway to the base of the falls, a shower under the water,
+// a cave behind the curtain, a cliff dive, a slide down a big boulder, a rainbow, fishing, a treasure chest and an echo.
+// Every command walks to the waterfall first if the monkey is elsewhere and ends with the monkey back on the platform.
+// Off the platform the monkey stands with loc 'rock', so no ground shadow is drawn and m.y is exactly where the feet are.
 Game.mod({
   id: 'falls',
   name: 'Waterfall',
@@ -11,23 +12,24 @@ Game.mod({
     const GEO = S.geo;
     const TAU = Math.PI * 2;
     const WATER_Y = GEO.WATER_Y;
-    const BANK_EDGE = 88;
-    const STEPS = [[100, 126], [107, 121], [113, 118], [120, 116]];
-    const STONES = GEO.STONES;
-    const ROCK = GEO.ROCK;
+    const BANK_EDGE = S.bounds[1];
+    const STEPS = GEO.STEPS;
+    const CAUSE = GEO.CAUSEWAY;
     const SHELF = GEO.SHELF;
     const PILLAR = GEO.PILLAR;
-    const SLAB = GEO.SLAB;
+    const BOULDER = GEO.BOULDER;
     const CHEST = GEO.CHEST;
+    const WFX = GEO.WFX;
+    const bPt = GEO.bPt;
 
     const lift = () => {
-      if (m.loc !== 'tree') {
-        m.loc = 'tree';
+      if (m.loc !== 'rock') {
+        m.loc = 'rock';
         m.y += 4;
       }
     };
     const land = () => {
-      if (m.loc === 'tree') {
+      if (m.loc === 'rock') {
         m.loc = 'ground';
         m.y -= 4;
       }
@@ -43,7 +45,7 @@ Game.mod({
 
     G.on('update', () => {
       if (G.scene !== 'falls') return;
-      const near = Math.abs(m.x - GEO.WFX) < 22;
+      const near = Math.abs(m.x - WFX) < 26;
       S.behindTarget = near && (m.y < 120 || S.showering) ? 1 : 0;
     });
 
@@ -68,7 +70,6 @@ Game.mod({
       m.squash = 0;
       if (g.audio) g.audio.play('land');
       m.pose = 'idle';
-      if (y > 130) S.ring(x, y + 4);
     }
 
     function* arrive(g) {
@@ -80,13 +81,13 @@ Game.mod({
     function* toShelf(g) {
       yield* g.walkTo(BANK_EDGE);
       m.facing = 1;
-      yield* g.moveTo(95, 134, 36, 'walk');
+      yield* g.moveTo(134, 130, 34, 'walk');
       lift();
       for (const [x, y] of STEPS) yield* hop(g, x, y, 6);
     }
     function* fromShelf(g) {
       for (let i = STEPS.length - 2; i >= 0; i--) yield* hop(g, STEPS[i][0], STEPS[i][1], 6);
-      yield* hop(g, 94, 138, 6);
+      yield* hop(g, 134, 134, 6);
       land();
       yield* g.moveTo(BANK_EDGE, g.GROUND, 36, 'walk');
       m.y = g.GROUND;
@@ -96,20 +97,17 @@ Game.mod({
       yield* g.moveTo(x, SHELF, speed || 36, 'walk');
     }
 
-    function* hopOut(g, n) {
+    function* walkOut(g, n) {
       yield* g.walkTo(BANK_EDGE);
       m.facing = 1;
       lift();
-      for (let i = 0; i < n; i++) {
-        if (i < STONES.length) yield* hop(g, STONES[i][0], STONES[i][1], 8);
-        else yield* hop(g, ROCK.x, ROCK.y, 8);
-      }
+      for (let i = 0; i < n; i++) yield* g.moveTo(CAUSE[i][0], CAUSE[i][1], 30, 'walk');
     }
-    function* hopBack(g, from) {
-      for (let i = Math.min(from, STONES.length) - 1; i >= 0; i--) yield* hop(g, STONES[i][0], STONES[i][1], 8);
-      yield* hop(g, BANK_EDGE + 2, 154, 8);
+    function* walkBack(g, idx) {
+      m.facing = -1;
+      for (let i = idx - 1; i >= 0; i--) yield* g.moveTo(CAUSE[i][0], CAUSE[i][1], 30, 'walk');
+      yield* g.moveTo(BANK_EDGE + 1, 154, 30, 'walk');
       land();
-      m.x = BANK_EDGE + 2;
       m.y = g.GROUND;
       m.pose = 'idle';
     }
@@ -159,28 +157,27 @@ Game.mod({
 
     G.command({
       id: 'stones',
-      aliases: [/\bstepping\b/, /\bcross\b/, /\bhop\b.*\bstones?\b/],
-      help: 'Hop across the stepping stones to the rock under the falls and back',
-      example: 'cross the stepping stones',
+      aliases: [/\bstepping\b/, /\bcross\b/, /\bwalk out\b/],
+      help: 'Walk out along the rocks to the base of the falls and back',
+      example: 'cross the rocks',
       priority: 17,
       run: function* (g) {
         yield* arrive(g);
-        const n = STONES.length;
+        const last = CAUSE.length - 1;
         const slipAt = Math.random() < 0.3 ? 3 : -1;
         yield* g.walkTo(BANK_EDGE);
         m.facing = 1;
         lift();
-        for (let i = 0; i <= n; i++) {
+        for (let i = 0; i <= last; i++) {
+          yield* g.moveTo(CAUSE[i][0], CAUSE[i][1], 30, 'walk');
           if (i === slipAt) {
-            const sx = STONES[i][0];
-            const sy = STONES[i][1];
-            yield* hop(g, sx, sy, 8);
+            const sy = m.y;
             m.pose = 'scared';
             g.say('Whoa!');
             const x0 = m.x;
             yield* g.tween(0.6, (u) => {
               m.rot = Math.sin(u * 22) * 0.35 * (1 - u * 0.4);
-              m.x = x0 + 4 * u;
+              m.x = x0 + 3 * u;
             });
             m.rot = 0;
             yield* g.tween(0.35, (u) => {
@@ -194,12 +191,10 @@ Game.mod({
             yield* g.wait(0.8, 'idle');
             return;
           }
-          if (i < n) yield* hop(g, STONES[i][0], STONES[i][1], 8);
-          else yield* hop(g, ROCK.x, ROCK.y, 8);
         }
         g.say('Ook! So loud!');
         yield* g.wait(1.2, 'wave');
-        yield* hopBack(g, n);
+        yield* walkBack(g, last);
         yield* g.wait(0.6, 'idle');
       },
     });
@@ -212,13 +207,13 @@ Game.mod({
       priority: 18,
       run: function* (g) {
         yield* arrive(g);
-        yield* hopOut(g, STONES.length + 1);
+        yield* walkOut(g, CAUSE.length);
         m.facing = -1;
         S.showering = true;
         if (g.audio) g.audio.play('whoosh');
         g.say('Cold! Cold!');
         m.pose = 'dance';
-        yield* g.tween(2.6, (u) => {
+        yield* g.tween(2.6, () => {
           if (Math.random() < 0.6) G.fx.emit({ x: m.x + rr(-9, 9), y: m.y - 30 + rr(-6, 6), vx: rr(-14, 14), vy: rr(10, 40), g: 140, life: 0.6, c: '#e8f8ff', s: 1 });
         });
         S.showering = false;
@@ -232,7 +227,7 @@ Game.mod({
         m.rot = 0;
         m.squash = 0;
         yield* g.wait(0.4, 'idle');
-        yield* hopBack(g, STONES.length);
+        yield* walkBack(g, CAUSE.length - 1);
       },
     });
 
@@ -246,16 +241,15 @@ Game.mod({
         yield* arrive(g);
         yield* toShelf(g);
         g.say('A secret path!');
-        yield* along(g, GEO.WFX - 24);
+        yield* along(g, WFX - 26);
         m.facing = 1;
-        yield* along(g, GEO.WFX + 28, 32);
+        yield* along(g, WFX + 12, 30);
         g.say('Behind the waterfall!');
         yield* g.wait(1.0, 'wave');
         m.facing = -1;
-        yield* along(g, GEO.WFX - 18, 30);
+        yield* along(g, WFX - 12, 28);
         yield* g.wait(0.6, 'idle');
-        m.facing = 1;
-        yield* along(g, GEO.WFX - 24, 36);
+        yield* along(g, WFX - 26, 34);
         yield* along(g, STEPS[3][0], 38);
         yield* fromShelf(g);
         yield* g.wait(0.5, 'idle');
@@ -272,8 +266,8 @@ Game.mod({
         yield* arrive(g);
         yield* toShelf(g);
         g.say('Is there treasure?');
-        yield* along(g, GEO.WFX - 24);
-        yield* along(g, CHEST.x - 14, 32);
+        yield* along(g, WFX - 26);
+        yield* along(g, CHEST.x - 13, 30);
         m.facing = 1;
         yield* g.wait(0.5, 'crouch');
         if (g.audio) g.audio.play('blip');
@@ -298,7 +292,7 @@ Game.mod({
         });
         S.chest.open = 0;
         m.facing = -1;
-        yield* along(g, GEO.WFX - 24, 36);
+        yield* along(g, WFX - 26, 34);
         yield* along(g, STEPS[3][0], 38);
         yield* fromShelf(g);
       },
@@ -313,25 +307,25 @@ Game.mod({
       run: function* (g) {
         yield* arrive(g);
         yield* toShelf(g);
-        yield* along(g, GEO.WFX - 24);
-        yield* along(g, GEO.WFX + 24, 32);
+        yield* along(g, WFX - 26);
+        yield* along(g, WFX - 6, 30);
         m.facing = 1;
         yield* g.wait(0.5, 'idle');
         g.say('Ooo-ook!', 1.6);
         m.pose = 'cheer';
-        S.echo.push({ x: m.x + 9, y: m.y - 26, dir: 1, r0: 3, span: 20, life: 0.9, t: 0 });
+        S.echo.push({ x: m.x + 9, y: m.y - 26, dir: 1, r0: 3, span: 14, life: 0.9, t: 0 });
         yield* g.wait(1.0, 'cheer');
-        S.echo.push({ x: GEO.CAVE.x1 - 2, y: m.y - 24, dir: -1, r0: 3, span: 18, life: 0.9, t: 0 });
+        S.echo.push({ x: GEO.CAVE.x1 - 2, y: m.y - 24, dir: -1, r0: 3, span: 14, life: 0.9, t: 0 });
         g.say('...ook!', 1.2);
         m.pose = 'watch';
         yield* g.wait(1.1, 'watch');
-        S.echo.push({ x: GEO.CAVE.x1 - 2, y: m.y - 24, dir: -1, r0: 3, span: 12, life: 0.9, t: 0 });
+        S.echo.push({ x: GEO.CAVE.x1 - 2, y: m.y - 24, dir: -1, r0: 3, span: 9, life: 0.9, t: 0 });
         g.say('...ook...', 1.2);
         yield* g.wait(1.3, 'watch');
         g.say('Ha! It answers!');
         yield* g.wait(0.8, 'wave');
         m.facing = -1;
-        yield* along(g, GEO.WFX - 24, 36);
+        yield* along(g, WFX - 26, 34);
         yield* along(g, STEPS[3][0], 38);
         yield* fromShelf(g);
       },
@@ -340,13 +334,13 @@ Game.mod({
     G.command({
       id: 'cliff-dive',
       aliases: [/\bcliff\b/, /\b(dive|jump|leap)\b.*\b(waterfalls?|falls|pool)\b/],
-      help: 'Climb the rock above the cave and dive into the pool',
+      help: 'Climb the tall rock and dive into the pool',
       example: 'dive off the cliff',
       priority: 18,
       run: function* (g) {
         yield* arrive(g);
-        yield* toShelf(g);
-        yield* along(g, PILLAR.edge + 9);
+        yield* g.moveTo(PILLAR.edge + 9, 132, 34, 'walk');
+        lift();
         m.facing = -1;
         g.say('Up we go!');
         G.wallEdge = PILLAR.edge;
@@ -368,8 +362,8 @@ Game.mod({
         m.pose = 'flip';
         const dx0 = m.x;
         const dy0 = m.y;
-        const dx1 = 168;
-        yield* g.tween(1.35, (u) => {
+        const dx1 = 172;
+        yield* g.tween(1.5, (u) => {
           m.x = dx0 + (dx1 - dx0) * u;
           m.y = dy0 - 18 * 4 * u * (1 - u) + (WATER_Y - dy0) * u * u;
           m.rot = TAU * 1.5 * u;
@@ -387,41 +381,41 @@ Game.mod({
     G.command({
       id: 'slide',
       aliases: [/\bslide\b/, /\bwater ?slide\b/],
-      help: 'Climb the wet rock slab and slide down into the pool',
+      help: 'Climb the big boulder and slide down its wet face into the pool',
       example: 'slide down the rocks',
       priority: 18,
       run: function* (g) {
         yield* arrive(g);
         yield* toShelf(g);
-        const dx = SLAB.bx - SLAB.ax;
-        const dy = SLAB.by - SLAB.ay;
-        const yShelf = SHELF;
-        const xAt = (y) => SLAB.ax + dx * ((y - SLAB.ay) / dy);
-        yield* along(g, xAt(yShelf) + 3);
+        yield* along(g, bPt(168)[0] - 2);
         m.facing = 1;
-        g.say('A water slide!');
-        yield* g.moveTo(xAt(SLAB.ay + 6) + 3, SLAB.ay + 6, 24, 'walk');
+        g.say('A big wet rock!');
+        const climb = (deg0, deg1, sec, pose) =>
+          g.tween(sec, (u) => {
+            const [px, py] = bPt(deg0 + (deg1 - deg0) * u, 2.5);
+            m.x = px;
+            m.y = py;
+            m.pose = pose;
+          });
+        yield* climb(168, 252, 2.6, 'walk');
         m.facing = -1;
         yield* g.wait(0.5, 'crouch');
         if (g.audio) g.audio.play('whoosh');
-        m.pose = 'crouch';
-        const sx = m.x;
-        const sy = m.y;
-        const ex = SLAB.bx + 2;
-        const ey = SLAB.by - 4;
-        yield* g.tween(1.3, (u) => {
-          const e = Math.pow(u, 1.7);
-          m.x = sx + (ex - sx) * e;
-          m.y = sy + (ey - sy) * e;
-          m.rot = 0.55;
+        yield* g.tween(1.4, (u) => {
+          const e = Math.pow(u, 1.5);
+          const [px, py] = bPt(252 + (170 - 252) * e, 2.5);
+          m.x = px;
+          m.y = py;
+          m.pose = 'crouch';
+          m.rot = 0.3 + 0.5 * u;
           if (Math.random() < 0.5) g.fx.emit({ x: m.x + 3, y: m.y, vx: rr(-10, 10), vy: -rr(5, 25), g: 120, life: 0.4, c: '#ffffff', s: 1 });
         });
         m.rot = 0;
         const px = m.x;
         const py = m.y;
-        yield* g.tween(0.4, (u) => {
-          m.x = px - 8 * u;
-          m.y = py - 10 * 4 * u * (1 - u) + (WATER_Y - py) * u * u;
+        yield* g.tween(0.45, (u) => {
+          m.x = px - 7 * u;
+          m.y = py - 8 * 4 * u * (1 - u) + (WATER_Y - py) * u * u;
         });
         yield* plunge(g, 0);
         g.say('Wheee!');
@@ -443,7 +437,7 @@ Game.mod({
           g.say('No rainbow in the dark.');
           return;
         }
-        yield* hopOut(g, 2);
+        yield* walkOut(g, 1);
         m.facing = 1;
         g.say('Ooh! A rainbow!');
         yield* g.wait(1.0, 'reach');
@@ -451,7 +445,7 @@ Game.mod({
         const x0 = m.x;
         const y0 = m.y;
         yield* g.tween(0.7, (u) => {
-          m.x = x0 + 11 * u;
+          m.x = x0 + 9 * u;
           m.y = y0 - 9 * 4 * u * (1 - u) + (WATER_Y - y0) * u * u;
           if (Math.random() < 0.6) g.fx.sparkle(m.x + 6, m.y - 20, ['#ff9a9a', '#ffe45c', '#9ad8ff'][Math.floor(Math.random() * 3)]);
         });
@@ -466,19 +460,19 @@ Game.mod({
     G.command({
       id: 'fish',
       aliases: [/\bfish(ing)?\b/],
-      help: 'Stand on a stone and try to catch a fish',
+      help: 'Stand on a rock and try to catch a fish',
       example: 'go fishing',
       priority: 18,
       run: function* (g) {
         yield* arrive(g);
-        yield* hopOut(g, 3);
+        yield* walkOut(g, 3);
         m.facing = 1;
         yield* g.wait(0.4, 'crouch');
         g.say('Come here, fishy...');
-        S.ring(m.x + 16, m.y + 8);
+        S.ring(m.x + 16, m.y + 12);
         yield* g.wait(1.0, 'crouch');
-        const fx = m.x + 20;
-        const fy = m.y + 10;
+        const fx = m.x + 22;
+        const fy = m.y + 12;
         const f = (S.fish = { show: true, x: fx, y: fy, rot: 0, dir: 1 });
         S.ring(fx, fy);
         yield* g.tween(0.8, (u) => {
@@ -512,11 +506,11 @@ Game.mod({
           const fy0 = f.y;
           yield* g.tween(0.7, (u) => {
             f.x = fx0 + 22 * u;
-            f.y = fy0 - 12 * 4 * u * (1 - u) + (m.y + 9 - fy0) * u * u;
+            f.y = fy0 - 12 * 4 * u * (1 - u) + (m.y + 13 - fy0) * u * u;
             f.rot = u * 5;
           });
-          S.ring(f.x, m.y + 9);
-          splash(f.x, m.y + 8, 8);
+          S.ring(f.x, m.y + 13);
+          splash(f.x, m.y + 12, 8);
           if (g.audio) g.audio.play('plop');
           f.show = false;
         } else {
@@ -539,7 +533,7 @@ Game.mod({
         S.fish = null;
         m.y = y0;
         yield* g.wait(0.6, 'idle');
-        yield* hopBack(g, 2);
+        yield* walkBack(g, 2);
       },
     });
   },

@@ -84,7 +84,7 @@ Game.mod({
       run: function* (g) {
         const T = g.TREE;
         yield* g.moves.toTree();
-        if (m.loc === 'hang') return;
+        if (!T || m.loc === 'hang') return;
         yield* g.moveTo(T.hangX, T.branchY, 30, 'walk');
         m.facing = T.facing;
         m.pose = 'reach';

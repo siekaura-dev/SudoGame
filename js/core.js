@@ -137,7 +137,7 @@
   };
   G.setScene = (id) => {
     G.scene = id;
-    G.TREE = G.scenes[id].tree;
+    G.TREE = G.scenes[id].tree || null;
     if (G.scenes[id].onEnter) G.scenes[id].onEnter();
   };
   G.floorY = () => G.GROUND - 22 * m.depth;
@@ -311,6 +311,10 @@
     },
     *toTree() {
       const T = G.TREE;
+      if (!T) {
+        G.say('No tree here.');
+        return;
+      }
       if (m.loc === 'water') yield* G.moves.leaveWater();
       if (m.loc === 'hang') return yield* G.moves.drop();
       if (m.loc === 'tree') return;
@@ -324,7 +328,7 @@
       const T = G.TREE;
       if (m.loc === 'water') yield* G.moves.leaveWater();
       if (m.loc === 'hang') yield* G.moves.drop();
-      if (m.loc === 'ground') return;
+      if (m.loc === 'ground' || !T) return;
       yield* G.moveTo(T.climbX, T.branchY, 30, 'walk');
       m.facing = T.facing;
       yield* G.moveTo(T.climbX, G.GROUND, 40, 'climb');
