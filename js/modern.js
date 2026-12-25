@@ -281,7 +281,7 @@
       for (const q of rocks) {
         const dx = (px - q[0]) / (rx + q[2]);
         const dy = (py - q[1]) / (ry + q[3]);
-        if (dx * dx + dy * dy < 0.36) return false;
+        if (dx * dx + dy * dy < (o.gap || 0.36)) return false;
       }
       return true;
     };
@@ -291,13 +291,13 @@
       if (t > o.bottom - 2) continue;
       let py = t + Math.pow(r(), 0.8) * (o.bottom - t);
       const g = o.grow(py);
-      const big = r() < 0.12;
+      const big = r() < (o.bigP || 0.12);
       const rx = (big ? o.maxR * (0.8 + r() * 0.3) : o.minR + (o.maxR - o.minR) * Math.pow(r(), 1.8)) * g;
       const ry = rx * (0.5 + r() * 0.35);
       py = Math.max(py, t + ry * 0.5);
       if (py > o.bottom + ry * 0.3) continue;
       if (o.skip && o.skip(px, py, rx)) continue;
-      if (r() > 0.25 + 1.1 * vnoise(px / 16 + o.seed, py / 12)) continue;
+      if (r() > (o.keep ?? 0.25) + 1.1 * vnoise(px / 16 + o.seed, py / 12)) continue;
       if (!fits(px, py, rx, ry)) continue;
       rocks.push([px, py, rx, ry]);
       if (rx > o.maxR * 0.6 * g) {
@@ -888,7 +888,7 @@
     ctx.save();
     if (m.loc === 'water') {
       ctx.beginPath();
-      ctx.rect(0, 0, SW, Math.round((G.GROUND - 3) * K));
+      ctx.rect(0, 0, SW, Math.round((m.y - 10 * ds) * K));
       ctx.clip();
     }
     ctx.translate(m.x * K, m.y * K + (o.dy || 0) * S);

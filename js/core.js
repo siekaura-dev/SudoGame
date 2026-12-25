@@ -231,15 +231,24 @@
     },
     *toScene(id) {
       if (G.scene === id || !G.scenes[id]) return;
-      yield* G.moves.toGround();
       const S = G.scenes[G.scene];
       const D = G.scenes[id];
       const ex = S.exits[id];
       const en = D.entry[G.scene];
-      yield* G.walkTo(ex.x);
-      m.pose = 'walk';
+      const swimOut = ex.mode === 'swim';
+      const swimIn = en.mode === 'swim';
+      const WY = G.GROUND + 7;
+      if (!(swimOut && m.loc === 'water')) yield* G.moves.toGround();
+      if (swimOut) {
+        if (m.loc !== 'water') yield* G.moves.intoWater();
+        yield* G.moveTo(ex.x, WY, 26, 'swim');
+      } else {
+        yield* G.walkTo(ex.x);
+      }
+      m.pose = swimOut ? 'swim' : 'walk';
+      const y0 = swimOut ? WY : G.GROUND;
       yield* G.tween(2.2, (u) => {
-        m.y = G.GROUND + (ex.y1 - G.GROUND) * u;
+        m.y = y0 + (ex.y1 - y0) * u;
         m.depth = u;
       });
       yield* G.tween(0.7, (u) => {
@@ -261,13 +270,34 @@
       });
       G.fade.a = 0;
       G.fade.zoom = 1;
+      m.loc = swimIn ? 'water' : 'ground';
+      m.pose = swimIn ? 'swim' : 'walk';
+      const y1 = swimIn ? WY : G.GROUND;
       yield* G.tween(2.2, (u) => {
-        m.y = en.y1 + (G.GROUND - en.y1) * u;
+        m.y = en.y1 + (y1 - en.y1) * u;
         m.depth = 1 - u;
       });
-      m.y = G.GROUND;
+      m.y = y1;
       m.depth = 0;
+      if (swimIn) yield* G.moves.leaveWater();
       m.loc = 'ground';
+    },
+    *intoWater() {
+      const S = G.scenes[G.scene];
+      const sx = S.shoreX || 160;
+      yield* G.walkTo(sx - 12);
+      m.facing = 1;
+      m.pose = 'jump';
+      const x0 = m.x;
+      yield* G.tween(0.55, (u) => {
+        m.x = x0 + (sx + 16 - x0) * u;
+        m.y = G.GROUND - 18 * 4 * u * (1 - u) + 7 * u;
+      });
+      m.loc = 'water';
+      m.y = G.GROUND + 7;
+      for (let i = 0; i < 16; i++) G.fx.emit({ x: m.x + (Math.random() - 0.5) * 14, y: G.GROUND - 2, vx: (Math.random() - 0.5) * 90, vy: -50 - Math.random() * 60, g: 220, life: 0.7, c: i % 2 ? '#e8f8ff' : '#9bdaee', s: 1 });
+      if (G.audio) G.audio.play('plop');
+      m.pose = 'swim';
     },
     *goScene(id) {
       if (G.scene === id || !G.scenes[id]) return;

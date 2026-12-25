@@ -45,7 +45,7 @@ Game.mod({
 
     G.on('update', () => {
       if (G.scene !== 'falls') return;
-      const near = Math.abs(m.x - WFX) < 26;
+      const near = Math.abs(m.x - WFX) < GEO.W1 - 4;
       S.behindTarget = near && (m.y < 120 || S.showering) ? 1 : 0;
     });
 
@@ -79,17 +79,17 @@ Game.mod({
     }
 
     function* toShelf(g) {
-      yield* g.walkTo(BANK_EDGE);
+      yield* g.walkTo(52);
       m.facing = 1;
-      yield* g.moveTo(134, 130, 34, 'walk');
+      yield* g.moveTo(54, 136, 34, 'walk');
       lift();
       for (const [x, y] of STEPS) yield* hop(g, x, y, 6);
     }
     function* fromShelf(g) {
       for (let i = STEPS.length - 2; i >= 0; i--) yield* hop(g, STEPS[i][0], STEPS[i][1], 6);
-      yield* hop(g, 134, 134, 6);
+      yield* hop(g, 54, 140, 6);
       land();
-      yield* g.moveTo(BANK_EDGE, g.GROUND, 36, 'walk');
+      yield* g.moveTo(52, g.GROUND, 36, 'walk');
       m.y = g.GROUND;
       m.pose = 'idle';
     }
@@ -339,7 +339,7 @@ Game.mod({
       priority: 18,
       run: function* (g) {
         yield* arrive(g);
-        yield* g.moveTo(PILLAR.edge + 9, 132, 34, 'walk');
+        yield* g.moveTo(PILLAR.edge + 9, 134, 34, 'walk');
         lift();
         m.facing = -1;
         g.say('Up we go!');
@@ -362,7 +362,7 @@ Game.mod({
         m.pose = 'flip';
         const dx0 = m.x;
         const dy0 = m.y;
-        const dx1 = 172;
+        const dx1 = 150;
         yield* g.tween(1.5, (u) => {
           m.x = dx0 + (dx1 - dx0) * u;
           m.y = dy0 - 18 * 4 * u * (1 - u) + (WATER_Y - dy0) * u * u;

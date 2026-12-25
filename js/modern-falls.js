@@ -7,24 +7,24 @@
   const L = G.light;
   const TAU = Math.PI * 2;
 
-  const WFX = 190;
-  const TOP = 30;
+  const WFX = 160;
+  const TOP = 52;
   const BOT = 124;
-  const W0 = 17;
-  const W1 = 27;
+  const W0 = 82;
+  const W1 = 90;
   const POOL_TOP = 124;
   const CAVE = { x0: WFX - 23, x1: WFX + 23, apex: 76, floor: 120 };
   const CX = WFX;
   const SHELF = 116;
-  const PILLAR = { edge: 96, top: 62, base: 130 };
-  const BOULDER = { cx: 258, cy: 110, rx: 24, ry: 22 };
-  const CAUSEWAY = [[132, 151], [147, 147], [162, 143], [176, 138], [190, 133]];
+  const PILLAR = { edge: 34, top: 62, base: 140 };
+  const BOULDER = { cx: 288, cy: 108, rx: 24, ry: 22 };
+  const CAUSEWAY = [[126, 156], [140, 151], [149, 146], [161, 141], [165, 134]];
   const ROCK = { x: CAUSEWAY[4][0], y: CAUSEWAY[4][1] };
   const CHEST = { x: WFX + 12, y: SHELF };
   const CRYSTALS = [[CAVE.x0 + 6, 'c'], [CAVE.x0 + 13, 'c'], [CAVE.x1 - 6, 'v'], [CAVE.x1 - 13, 'v']];
-  const STEPS = [[146, 127], [152, 122], [158, 118], [165, 116]];
+  const STEPS = [[58, 133], [63, 127], [68, 122], [74, 118]];
 
-  const SH = [[124, 146], [134, 140], [150, 130], [166, 116], [182, 106]];
+  const SH = [[124, -6], [136, -6], [137, 40], [139, 70], [144, 100], [149, 118], [154, 128], [162, 127], [170, 120], [182, 108]];
   function shoreBase(y) {
     if (y <= SH[0][0]) return SH[0][1];
     for (let i = 0; i < SH.length - 1; i++) {
@@ -43,15 +43,8 @@
   const shorePts = [];
   for (let y = POOL_TOP - 1; y <= 182; y += 0.5) shorePts.push([shoreX(y), y]);
 
-  const ridge = (x) => 24 + 14 * Math.sin(x * 0.02 + 0.9) + 4 * Math.sin(x * 0.09 + 2) + 1.5 * Math.sin(x * 0.31) - 10 * Math.exp(-Math.pow((x - WFX) / 60, 2));
-  const cliffTop = (x) => {
-    const d = Math.abs(x - WFX);
-    const N = 36;
-    if (d >= N) return ridge(x);
-    const edge = ridge(WFX + N * (x >= WFX ? 1 : -1));
-    const t = d / N;
-    return TOP + (edge - TOP) * t * t;
-  };
+  const ridge = (x) => 37 + 4 * Math.sin(x * 0.045 + 1) + 2 * Math.sin(x * 0.13);
+  const cliffTop = ridge;
 
   const ARCH_A = (CAVE.x1 - CAVE.x0) / 2;
   const ARCH_B = CAVE.floor - CAVE.apex;
@@ -88,8 +81,8 @@
     waterBounds: [Math.ceil(shoreX(157) + 12), 304],
     shoreX: Math.round(shoreX(150)),
     mist: [96, 250, 0.3],
-    exits: { lake: { x: 62, y1: 128 } },
-    entry: { lake: { x: 62, y1: 128, facing: 1 } },
+    exits: { lake: { x: 236, y1: 132, mode: 'swim' } },
+    entry: { lake: { x: 236, y1: 132, facing: -1, mode: 'swim' } },
     blades: () => false,
     behind: 0,
     behindTarget: 0,
@@ -110,8 +103,8 @@
 
   (function buildMountains() {
     const [c, x] = layer(LW);
-    range(x, [[54, 54, 34], [120, 46, 36], [300, 50, 36], [356, 58, 30]], 104, '#9aa6d8', '#c8d6ee', '#f4f8ff');
-    range(x, [[88, 52, 38], [150, 40, 40], [214, 34, 44], [276, 44, 36], [330, 52, 34]], 104, '#7c8cc8', '#b6c8e8', '#ffffff');
+    range(x, [[54, 28, 34], [120, 20, 36], [300, 24, 36], [356, 32, 30]], 104, '#9aa6d8', '#c8d6ee', '#f4f8ff');
+    range(x, [[88, 26, 38], [150, 12, 40], [214, 8, 44], [276, 18, 36], [330, 26, 34]], 104, '#7c8cc8', '#b6c8e8', '#ffffff');
     S.mtn = c;
   })();
 
@@ -243,17 +236,25 @@
       return p;
     };
     x.save();
-    x.fillStyle = lin(x, E - 40, 0, E + 2, 0, [[0, 'rgba(154,156,146,0)'], [0.4, '#9a9c92'], [0.75, '#7a7e78'], [1, '#4d5458']]);
+    x.fillStyle = lin(x, 0, topY, 0, base, [[0, '#5fae48'], [0.5, '#3f8c3c'], [1, '#2a6232']]);
     x.fill(outline(E - 40));
     x.clip(outline(E - 90));
+    for (let i = 0; i < 40; i++) tuft(x, E - 36 + r() * 36, topY + 4 + r() * (base - topY - 4), 1.4 + r() * 2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
     const rocks = [];
-    for (let y = topY + 8; y < base; y += 7 + r() * 3) {
-      for (let k = 0; k < 4; k++) rocks.push([E - 4 - k * 9 + (r() - 0.5) * 3, y + (r() - 0.5) * 2, 6.5 + r() * 2.5, 4.4 + r() * 1.5]);
+    for (let i = 0; i < 60 && rocks.length < 16; i++) {
+      const big = r() < 0.25;
+      const rx = big ? 9 + r() * 5 : 3.5 + r() * 4.5;
+      const ry = rx * (0.55 + r() * 0.3);
+      const px = E - 4 - r() * 32;
+      const py = topY + 6 + r() * (base - topY - 6);
+      if (rocks.some((q) => ((px - q[0]) / (rx + q[2])) ** 2 + ((py - q[1]) / (ry + q[3])) ** 2 < 1.1)) continue;
+      rocks.push([px, py, rx, ry]);
     }
     rocks.sort((a, b) => a[1] - b[1]);
-    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.2);
+    for (const [px, py, rx, ry] of rocks) boulder(x, px, py, rx, ry, r, r() < 0.4);
+    for (let i = 0; i < 6; i++) crown(x, E - 30 + r() * 26, topY + 8 + r() * (base - topY - 12), 2.2 + r() * 2, r, 'mid');
     x.restore();
-    for (let y = topY + 8; y < base - 4; y += 9 + r() * 5) boulder(x, edgeX(y) - 1 + r() * 2, y, 4 + r() * 2.6, 3 + r() * 1.8, r, r() < 0.4);
+    for (let y = topY + 8; y < base - 4; y += 14 + r() * 12) if (r() < 0.7) boulder(x, edgeX(y) - 1 + r() * 2, y, 3.5 + r() * 4, 2.6 + r() * 2.4, r, r() < 0.4);
     x.strokeStyle = 'rgba(255,255,255,0.22)';
     x.lineWidth = 0.4;
     x.beginPath();
@@ -271,10 +272,10 @@
 
   function drawShelf(x, r) {
     const p = new Path2D();
-    p.moveTo(148, 110);
-    p.lineTo(240, 110);
-    p.lineTo(245, 119);
-    p.lineTo(144, 119);
+    p.moveTo(72, 110);
+    p.lineTo(264, 110);
+    p.lineTo(269, 119);
+    p.lineTo(68, 119);
     p.closePath();
     x.save();
     x.fillStyle = lin(x, 0, 110, 0, 119, [[0, '#8f9a92'], [1, '#56625f']]);
@@ -282,21 +283,21 @@
     x.clip(p);
     x.fillStyle = lin(x, 0, 110, 0, 119, [[0, 'rgba(24,70,76,0.55)'], [1, 'rgba(24,70,76,0.2)']]);
     x.fillRect(CAVE.x0 - 4, 108, CAVE.x1 - CAVE.x0 + 8, 12);
-    for (let i = 0; i < 70; i++) {
-      const px = 146 + r() * 98;
+    for (let i = 0; i < 150; i++) {
+      const px = 70 + r() * 196;
       const py = 110.5 + r() * 8;
       ellipse(x, px, py, 1.2 + r() * 3.2, 0.4 + r() * 0.7, r() < 0.5 ? 'rgba(20,34,36,0.28)' : 'rgba(230,240,230,0.2)');
     }
-    for (let i = 0; i < 20; i++) {
-      const px = r() < 0.5 ? 148 + r() * (CAVE.x0 - 150) : CAVE.x1 + 4 + r() * 30;
+    for (let i = 0; i < 24; i++) {
+      const px = r() < 0.5 ? 70 + r() * (CAVE.x0 - 74) : CAVE.x1 + 4 + r() * (262 - CAVE.x1 - 4);
       tuft(x, px, 112 + r() * 6, 1.6 + r() * 2.2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
     }
     x.restore();
     const lips = [];
-    for (let px = 144; px < 246; px += 7 + r() * 3) lips.push([px, 121 + r() * 1.8, 6 + r() * 3.4, 3.8 + r() * 1.8]);
+    for (let px = 66; px < 270; px += 7 + r() * 3) lips.push([px, 121 + r() * 1.8, 6 + r() * 3.4, 3.8 + r() * 1.8]);
     for (const [px, py, rx, ry] of lips) boulder(x, px, py, rx, ry, r, r() < 0.35);
     for (const [px, py] of STEPS.slice(0, 3)) boulder(x, px, py + 2.6, 5.2, 3.4, r, true);
-    for (let i = 0; i < 8; i++) tuft(x, 146 + r() * 100, 124.5 + r() * 1.5, 2 + r() * 2.2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+    for (let i = 0; i < 10; i++) tuft(x, 70 + r() * 196, 124.5 + r() * 1.5, 2 + r() * 2.2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
   }
 
   function drawSlideBoulder(x, r) {
@@ -321,6 +322,69 @@
     crown(x, cx + 16, 64, 2.8, r, 'mid');
   }
 
+  const RIVER = { far: 36, hw0: 10 };
+  function drawRiver(x, r) {
+    const far = RIVER.far;
+    const near = TOP;
+    const hw0 = RIVER.hw0;
+    const hw1 = W0 + 4;
+    // Each bank wanders independently so the channel isn't a mirrored, dead-straight trapezoid.
+    const bankL = (t) => -(hw0 + (hw1 - hw0) * t) - 2.2 * Math.sin(t * 5.1 + 0.6) - 1.3 * Math.sin(t * 11 + 2.1);
+    const bankR = (t) => (hw0 + (hw1 - hw0) * t) + 2.6 * Math.sin(t * 4.3 + 2.4) + 1.1 * Math.sin(t * 9.7 + 0.4);
+    const rp = new Path2D();
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const y = far + (near + 3 - far) * t;
+      const px = WFX + bankL(t);
+      i ? rp.lineTo(px, y) : rp.moveTo(px, y);
+    }
+    for (let i = 40; i >= 0; i--) {
+      const t = i / 40;
+      const y = far + (near + 3 - far) * t;
+      rp.lineTo(WFX + bankR(t), y);
+    }
+    rp.closePath();
+    x.save();
+    x.fillStyle = lin(x, 0, far, 0, near + 3, [[0, '#bfeaf0'], [0.45, '#6cc8c6'], [1, '#2f9ea2']]);
+    x.fill(rp);
+    x.clip(rp);
+    for (let i = 0; i < 50; i++) {
+      const t = r();
+      const y = far + (near - far) * t;
+      const l = bankL(t);
+      const rr = bankR(t);
+      ellipse(x, WFX + l + r() * (rr - l), y, 3 + t * 10 + r() * 6, 0.4 + t * 0.6, r() < 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(20,90,100,0.22)');
+    }
+    x.restore();
+    for (const [side, bank] of [[-1, bankL], [1, bankR]]) {
+      let t = 0.02 + r() * 0.04;
+      while (t <= 1.0) {
+        const y = far + (near + 3 - far) * t;
+        const edge = WFX + bank(t);
+        const rx = 2.2 + t * 6 + r() * 3.2;
+        const ry = 1.6 + t * 3.4 + r() * 1.4;
+        // vary how far each rock sits from the bank line, and let some crowd the water
+        boulder(x, edge + side * (rx * (0.15 + r() * 0.9)), y + (r() - 0.5) * 3, rx, ry, r, r() < 0.5);
+        if (r() < 0.45) boulder(x, edge + side * (rx * 0.9 + r() * 5), y + (r() - 0.5) * 4, rx * (0.6 + r() * 0.5), ry * (0.6 + r() * 0.5), r, r() < 0.5);
+        tuft(x, edge + side * (3 + r() * 9), y + (r() - 0.5) * 4, 1.2 + t * 2.2 + r() * 0.8, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+        t += 0.045 + r() * 0.07;
+      }
+    }
+    x.fillStyle = lin(x, 0, far - 4, 0, far + 7, [[0, 'rgba(214,240,250,0.95)'], [1, 'rgba(214,240,250,0)']]);
+    x.fillRect(WFX - hw0 - 14, far - 4, hw0 * 2 + 28, 11);
+  }
+
+  const [lipC, lipX] = layer(W);
+  S.lip = lipC;
+  S.lipRocks = [];
+  (function buildLip() {
+    const r = rng(201);
+    for (let px = WFX - W0 - 6; px <= WFX + W0 + 6; px += 14 + r() * 16) S.lipRocks.push([px, TOP + 1 + r() * 4, 5 + r() * 6, 4 + r() * 4]);
+    for (let i = 0; i < 7; i++) S.lipRocks.push([WFX - W0 + 10 + r() * (W0 * 2 - 20), 58 + r() * 16, 4 + r() * 4, 3 + r() * 3]);
+    S.lipRocks.sort((a, b) => a[1] - b[1]);
+    for (const [px, py, rx, ry] of S.lipRocks) boulder(lipX, px, py, rx, ry, r, false);
+  })();
+
   (function buildScene() {
     const [c, x] = layer(W);
     const r = rng(67);
@@ -331,24 +395,28 @@
     x.clip();
     rockSlope(x, {
       r, seed: 11, x0: 0, x1: W, y0: 8, bottom: 126, top: cliffTop,
-      minR: 3.5, maxR: 14, tries: 3400, bushes: 170,
+      minR: 3, maxR: 16, tries: 1300, bushes: 320, gap: 1.0, keep: -0.1, bigP: 0.22,
       grow: (py) => 0.7 + 0.5 * Math.max(0, py - 10) / 116,
       skip: (px, py, rx) => {
-        if (Math.abs(px - WFX) < 33 + rx * 0.5 && py > TOP - 6) return true;
-        if (px > 66 && px < PILLAR.edge + rx * 0.6 + 2 && py > PILLAR.top - 6) return true;
-        if (px > 138 && px < 248 && py > 105) return true;
+        const curtainHalf = W0 + ((W1 - W0) * Math.max(0, Math.min(1, (py - TOP) / (BOT - TOP))));
+        if (Math.abs(px - WFX) < curtainHalf + 4 + rx * 0.5 && py > TOP - 8) return true;
+        if (Math.abs(px - WFX) < W0 + 18 && py < TOP + 6) return true;
+        if (px < PILLAR.edge + rx * 0.6 + 2 && py > PILLAR.top - 6) return true;
+        if (px > 52 && px < 272 && py > 105) return true;
         const dx = (px - BOULDER.cx) / (BOULDER.rx + rx * 0.7 + 3);
         const dy = (py - BOULDER.cy) / (BOULDER.ry + rx * 0.7 + 3);
         if (dx * dx + dy * dy < 1) return true;
         return false;
       },
       afterFill: () => {
-        const wx0 = WFX - 34;
+        const wx0 = WFX - W1 - 4;
         const wp = new Path2D();
-        wp.moveTo(wx0, cliffTop(wx0) + 6);
-        for (let px = wx0; px <= WFX + 34; px += 2) wp.lineTo(px, cliffTop(px) + 1);
-        wp.lineTo(WFX + 34, 126);
-        wp.lineTo(wx0, 126);
+        wp.moveTo(WFX - W0 - 2, TOP - 2);
+        wp.lineTo(WFX + W0 + 2, TOP - 2);
+        wp.lineTo(WFX + W1 + 4, BOT);
+        wp.lineTo(WFX + W1 + 4, 126);
+        wp.lineTo(WFX - W1 - 4, 126);
+        wp.lineTo(WFX - W1 - 4, BOT);
         wp.closePath();
         x.fillStyle = lin(x, 0, TOP, 0, 126, [[0, '#4a6a70'], [0.6, '#2a444a'], [1, '#15292e']]);
         x.fill(wp);
@@ -356,24 +424,42 @@
         x.clip(wp);
         x.strokeStyle = 'rgba(8,20,24,0.45)';
         x.lineWidth = 0.5;
-        for (let i = 0; i < 16; i++) {
-          const px = wx0 + r() * 68;
+        for (let i = 0; i < 44; i++) {
+          const px = wx0 + r() * (W1 * 2 + 16);
           x.beginPath();
           x.moveTo(px, TOP);
-          x.quadraticCurveTo(px + (r() - 0.5) * 4, 80, px + (r() - 0.5) * 3, 126);
+          x.quadraticCurveTo(px + (r() - 0.5) * 4, 90, px + (r() - 0.5) * 3, 126);
           x.stroke();
         }
-        for (let i = 0; i < 36; i++) ellipse(x, wx0 + r() * 68, TOP + r() * 92, 1 + r() * 3, 0.5 + r() * 1.4, r() < 0.5 ? 'rgba(120,190,170,0.25)' : 'rgba(6,16,20,0.3)');
+        for (let i = 0; i < 90; i++) ellipse(x, wx0 + r() * (W1 * 2 + 16), TOP + r() * 74, 1 + r() * 3, 0.5 + r() * 1.4, r() < 0.5 ? 'rgba(120,190,170,0.25)' : 'rgba(6,16,20,0.3)');
         x.restore();
         drawCaveInterior(x, r);
       },
     });
     drawArchStones(x, r);
+    for (const side of [-1, 1]) {
+      const edgeX = (py) => WFX + side * (W0 + ((W1 - W0) * Math.max(0, Math.min(1, (py - TOP) / (BOT - TOP)))) + 5);
+      let py = TOP - 4;
+      while (py < 124) {
+        if (r() < 0.55) {
+          const bx = edgeX(py) + side * (3 + r() * 14);
+          boulder(x, bx, py + r() * 3, 4 + r() * 9, 2.6 + r() * 5.5, r, r() < 0.35);
+        }
+        py += 10 + r() * 11;
+      }
+      for (let i = 0; i < 7; i++) {
+        const py2 = TOP + r() * 70;
+        const bx = edgeX(py2) + side * (6 + r() * 12);
+        tuft(x, bx, py2, 1.6 + r() * 2.2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+        if (r() < 0.6) crown(x, bx + side * r() * 4, py2 - 1, 2 + r() * 2, r, 'mid');
+      }
+    }
     x.fillStyle = lin(x, 0, 100, 0, 126, [[0, 'rgba(20,40,30,0)'], [1, 'rgba(20,40,30,0.4)']]);
     x.fillRect(0, 100, W, 26);
     x.restore();
+    drawRiver(x, r);
 
-    for (let px = 262; px < W + 8; px += 9 + r() * 5) boulder(x, px, 123 + r() * 3, 7 + r() * 5, 4.6 + r() * 2.4, r, r() < 0.5);
+    for (let px = 252; px < W + 8; px += 9 + r() * 5) boulder(x, px, 123 + r() * 3, 7 + r() * 5, 4.6 + r() * 2.4, r, r() < 0.5);
 
     drawPillar(x, r);
 
@@ -392,6 +478,8 @@
     glow.addColorStop(1, 'rgba(210,252,244,0)');
     x.fillStyle = glow;
     x.fillRect(WFX - 70, POOL_TOP, 140, 70);
+    x.fillStyle = lin(x, 0, POOL_TOP, 0, POOL_TOP + 26, [[0, 'rgba(210,252,244,0.55)'], [1, 'rgba(210,252,244,0)']]);
+    x.fillRect(WFX - W1 - 6, POOL_TOP, W1 * 2 + 12, 26);
     x.fillStyle = lin(x, 0, POOL_TOP, 0, POOL_TOP + 12, [[0, 'rgba(40,60,60,0.35)'], [1, 'rgba(40,60,60,0)']]);
     x.fillRect(0, POOL_TOP, W, 12);
     for (let i = 0; i < 36; i++) {
@@ -410,18 +498,18 @@
     for (const [px, py] of shorePts) x.lineTo(px, py);
     x.lineTo(-2, 182);
     x.closePath();
-    x.fillStyle = lin(x, 0, 124, 0, 182, [[0, '#59635f'], [0.4, '#434e4d'], [1, '#2a3638']]);
+    x.fillStyle = lin(x, 0, 124, 0, 182, [[0, '#2f5a7c'], [0.4, '#244766'], [1, '#162f4a']]);
     x.fill();
     x.save();
     x.clip();
     const slabs = [];
-    for (let y = 131; y <= 186; y += 6.4) {
+    for (let y = 138; y <= 186; y += 6.4 + r() * 4.5) {
       let px = -10 + r() * 8;
       while (px < shoreX(Math.min(y, 182)) - 2) {
-        const rx = 12 + (y - 131) * 0.18 + r() * 8;
-        const ry = rx * (0.33 + r() * 0.1);
-        slabs.push([px + rx * 0.5, y + (r() - 0.5) * 2, rx, ry]);
-        px += rx * 1.5;
+        const rx = 10 + (y - 131) * 0.15 + r() * 7;
+        const ry = rx * (0.3 + r() * 0.12);
+        if (r() < 0.6) slabs.push([px + rx * 0.5, y + (r() - 0.5) * 3, rx, ry]);
+        px += rx * (2.1 + r() * 1.4);
       }
     }
     slabs.sort((a, b) => a[1] - b[1]);
@@ -437,8 +525,14 @@
       tuft(x, 4 + r() * (shoreX(py) - 10), py, 1.4 + r() * 2.2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
     }
     x.restore();
-    for (let px = -8; px < 150; px += 10 + r() * 4) boulder(x, px, 124.5 + r() * 3, 7 + r() * 5, 4.2 + r() * 2, r, r() < 0.5);
-    for (let i = 0; i < 10; i++) tuft(x, r() * 140, 124 + r() * 3, 2 + r() * 2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
+    for (let px = -6; px < 132; px += 13 + r() * 10) {
+      if (r() < 0.65) {
+        let ey = 136;
+        while (ey < 156 && shoreX(ey) < px) ey += 0.5;
+        boulder(x, px, ey + 1 + r() * 2, 5 + r() * 5, 3 + r() * 2.4, r, r() < 0.5);
+      }
+    }
+    for (let i = 0; i < 10; i++) tuft(x, r() * 120, 138 + r() * 8, 2 + r() * 2, r() < 0.5 ? '#2f8f3c' : '#8ad864');
     x.strokeStyle = 'rgba(18,30,32,0.5)';
     x.lineWidth = 3.2;
     x.beginPath();
@@ -447,23 +541,17 @@
 
     drawShelf(x, r);
 
-    for (const [px, py, rx, ry] of [[120, 126, 8, 4.6], [136, 123.5, 7, 4.2]]) boulder(x, px, py, rx, ry, r, true);
-
-    for (let i = 0; i < CAUSEWAY.length; i++) {
+    for (let i = 0; i < CAUSEWAY.length - 1; i++) {
       const [px, py] = CAUSEWAY[i];
-      boulder(x, px - 5, py + 3.4, 11 + (i % 2) * 2, 5.4, r, i % 2 === 0);
-      boulder(x, px + 5, py + 3, 12 - (i % 2), 5.2, r, false);
+      const rx = [7.5, 6, 7, 5.5][i];
+      boulder(x, px + (r() - 0.5) * 1.5, py + 3.2, rx, rx * (0.5 + r() * 0.12), r, i % 2 === 0);
     }
-    boulder(x, ROCK.x, ROCK.y + 4, 19, 7.6, r, false);
-    for (const [px, py, rx, ry] of [[168, 129, 8, 4.2], [212, 129, 10, 4.8], [226, 127, 9, 4.2], [160, 131, 6, 3.4]]) boulder(x, px, py, rx, ry, r, true);
-    for (const [px, py, rx, ry] of [[286, 146, 9, 5], [302, 158, 7, 4], [270, 166, 8, 4.4], [236, 160, 6, 3.4], [214, 150, 5, 3]]) boulder(x, px, py, rx, ry, r, true);
+    boulder(x, ROCK.x, ROCK.y + 4, 11, 5, r, false);
+    for (const [px, py, rx, ry] of [[148, 132, 8, 4.2], [182, 131, 10, 4.8], [200, 128, 9, 4.2], [128, 128, 6, 3.4], [226, 129, 8, 4.4]]) boulder(x, px, py, rx, ry, r, true);
+    for (const [px, py, rx, ry] of [[236, 148, 9, 5], [262, 158, 7, 4], [210, 166, 8, 4.4], [170, 162, 6, 3.4], [196, 150, 5, 3], [300, 150, 8, 4.4]]) boulder(x, px, py, rx, ry, r, true);
 
     drawSlideBoulder(x, r);
 
-    for (let i = 0; i < 4; i++) {
-      const py = 132 + i * 6;
-      ellipse(x, S.exits.lake.x, py + 1, 6 + i * 2, 1.6 + i * 0.5, 'rgba(230,224,198,0.45)');
-    }
     S.scene = c;
   })();
 
@@ -514,28 +602,28 @@
       if (a <= 0.01) continue;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(WFX - 50, y0, 100, y1 - y0);
+      ctx.rect(WFX - W1 - 10, y0, W1 * 2 + 20, y1 - y0);
       ctx.clip();
       ctx.globalAlpha = a;
       ctx.fillStyle = lin(ctx, WFX - W1, 0, WFX + W1, 0, [[0, 'rgba(90,160,180,0.9)'], [0.22, '#a9dbe6'], [0.5, '#cfeaf2'], [0.78, '#a9dbe6'], [1, 'rgba(90,160,180,0.9)']]);
       ctx.fill(FALL);
       ctx.clip(FALL);
-      sheet(ctx, WFX, TOP, BOT, W0, W1, 1, t, 26, 0);
+      sheet(ctx, WFX, TOP, BOT, W0, W1, 1, t, 64, 0);
       ctx.restore();
     }
     const am = Math.max(a0, a1);
     ctx.globalAlpha = Math.min(1, am + 0.05);
     ellipse(ctx, WFX, TOP + 0.4, W0 + 1.4, 1.5, 'rgba(235,250,255,0.7)');
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 46; i++) {
       const u = (t * 0.5 + i * 0.137) % 1;
-      const px = WFX - W1 * 1.25 + (((i * 29) % 10) / 10) * W1 * 2.5 + Math.sin(t + i) * 1.5;
+      const px = WFX - W1 * 1.1 + (((i * 29) % 46) / 46) * W1 * 2.2 + Math.sin(t + i) * 1.5;
       ctx.globalAlpha = (1 - u) * 0.6 * am;
       ellipse(ctx, px, BOT - 1 - u * 14, 1.8 + u * 3.2, 1.3 + u * 2.6, '#ffffff');
     }
     ctx.globalAlpha = am;
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 40; i++) {
       const s = 1.6 + 0.7 * Math.sin(t * 6 + i * 2.1);
-      ellipse(ctx, WFX - W1 - 3 + i * ((W1 * 2 + 6) / 16), BOT + Math.sin(t * 4 + i) * 0.5, s * 1.6, s * 0.9, 'rgba(255,255,255,0.92)');
+      ellipse(ctx, WFX - W1 - 3 + i * ((W1 * 2 + 6) / 39), BOT + Math.sin(t * 4 + i) * 0.5, s * 1.6, s * 0.9, 'rgba(255,255,255,0.92)');
     }
     ctx.restore();
   }
@@ -547,7 +635,7 @@
     ctx.save();
     ctx.setTransform(K, 0, 0, K, 0, 0);
     ctx.lineCap = 'butt';
-    const cx = WFX + 20;
+    const cx = WFX + 58;
     const cy = 152;
     const segs = 28;
     for (let i = 0; i < cols.length; i++) {
@@ -758,6 +846,52 @@
     ctx.restore();
   }
 
+  function drawRiverFlow(ctx) {
+    const t = G.time;
+    const far = RIVER.far;
+    const near = TOP + 3;
+    const hw0 = RIVER.hw0;
+    const hw1 = W0 + 4;
+    ctx.save();
+    ctx.setTransform(K, 0, 0, K, 0, 0);
+    ctx.lineCap = 'round';
+    for (let i = -11; i <= 11; i++) {
+      const u = i / 11;
+      const k = i + 11;
+      ctx.strokeStyle = k % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(210,245,250,0.38)';
+      ctx.lineWidth = 0.5 + (k % 3) * 0.15;
+      ctx.setLineDash([3 + (k % 4), 4 + (k % 3)]);
+      ctx.lineDashOffset = -t * (14 + (k % 4) * 3);
+      ctx.beginPath();
+      ctx.moveTo(WFX + u * hw0, far + 1);
+      ctx.lineTo(WFX + u * hw1, near);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawLip(ctx) {
+    const t = G.time;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(S.lip, 0, 0);
+    ctx.setTransform(K, 0, 0, K, 0, 0);
+    for (const [px, py, rx, ry] of S.lipRocks) {
+      for (let i = 0; i < 5; i++) {
+        const s = 1.1 + 0.6 * Math.sin(t * 6 + px + i * 2.3);
+        ctx.globalAlpha = 0.85;
+        ellipse(ctx, px - rx + i * ((rx * 2) / 4) + Math.sin(t * 3 + i) * 0.6, py + ry * 0.7, s * 1.4, s * 0.8, '#ffffff');
+      }
+    }
+    for (let i = 0; i < 70; i++) {
+      const px = WFX - W0 + (i / 69) * W0 * 2;
+      ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 5 + i);
+      ellipse(ctx, px, TOP + 0.5 + Math.sin(t * 4 + i * 1.3) * 0.5, 2 + (i % 3) * 0.5, 0.8, '#ffffff');
+    }
+    ctx.restore();
+  }
+
   const amb = { active: false, t: 0, x: 0, y: 140, next: 4 };
 
   S.drawWater = function (ctx) {
@@ -771,13 +905,15 @@
 
     caveGlow(ctx);
     drawChest(ctx);
-    curtain(ctx, 0.95 * (1 - b), 0.42 * (1 - b));
+    drawRiverFlow(ctx);
+    curtain(ctx, 0.95 * (1 - b), 0.5 * (1 - b));
+    drawLip(ctx);
     rainbow(ctx);
 
     for (let y = POOL_TOP; y < 170; y += 1.6) {
       const u = (y - POOL_TOP) / 46;
-      for (let k = -3; k < 4; k++) {
-        const px = WFX + k * 9 + Math.sin(t * 2 + y * 0.7 + k) * (2 + u * 6);
+      for (let k = -9; k < 10; k++) {
+        const px = WFX + k * 10 + Math.sin(t * 2 + y * 0.7 + k) * (2 + u * 6);
         ctx.globalAlpha = Math.max(0, 0.6 - u * 0.6) * (k ? 0.6 : 1);
         ellipse(ctx, px, y, 2.4 + u * 3.6, 0.55, '#ffffff');
       }
@@ -791,7 +927,7 @@
         ctx.strokeStyle = '#eafcf6';
         ctx.lineWidth = 0.45;
         ctx.beginPath();
-        ctx.ellipse(sx, sy + 8.4, 14 + p * 5, 2 + p * 1.2, 0, 0, TAU);
+        ctx.ellipse(sx, sy + 6, 7 + p * 4, 1.6 + p * 1, 0, 0, TAU);
         ctx.stroke();
       }
     }
@@ -802,7 +938,7 @@
       const e = shoreX(y) + 6;
       for (let x = 6 + ((row * 17) % 23); x < W + 10; x += 22) {
         const xx = x + Math.sin(t * 0.7 + row + x * 0.05) * 3;
-        if (xx < e || Math.abs(xx - WFX) < 20) continue;
+        if (xx < e || Math.abs(xx - WFX) < 40) continue;
         ctx.globalAlpha = 0.3 + 0.22 * Math.sin(t * 1.3 + x + row);
         ellipse(ctx, xx, y, 2 + (row % 4), 0.35, row < 3 ? '#62bfae' : '#bfe8dc');
       }
@@ -874,26 +1010,17 @@
 
   S.drawOver = function (ctx) {
     const b = S.behind;
-    if (b > 0.01) curtain(ctx, 0.88 * b, 0.3 * b);
+    if (b > 0.01) {
+      curtain(ctx, 0.88 * b, 0.3 * b);
+      drawLip(ctx);
+    }
     drawEchoes(ctx);
   };
 
   (function linkLake() {
     const Lk = G.scenes.lake;
     if (!Lk) return;
-    Lk.exits.falls = { x: 86, y1: 128 };
-    Lk.entry.falls = { x: 86, y1: 128, facing: 1 };
-    const lx = Lk.scene.getContext('2d');
-    lx.save();
-    lx.setTransform(K, 0, 0, K, 0, 0);
-    lx.fillStyle = lin(lx, 0, 130, 0, 152, [[0, '#d8b880'], [1, '#b08a5a']]);
-    lx.beginPath();
-    lx.moveTo(86 - 3.5, 130);
-    lx.lineTo(86 + 3.5, 130);
-    lx.lineTo(86 + 9, 152);
-    lx.lineTo(86 - 9, 152);
-    lx.closePath();
-    lx.fill();
-    lx.restore();
+    Lk.exits.falls = { x: 250, y1: 133, mode: 'swim' };
+    Lk.entry.falls = { x: 250, y1: 133, facing: -1, mode: 'swim' };
   })();
 })();
